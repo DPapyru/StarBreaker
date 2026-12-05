@@ -10,13 +10,24 @@ public delegate void EntityBehavior(Entity entity, EntityInput input, float delt
 
 public sealed class Entity
 {
-        private readonly EntityBehavior behavior;
+        private EntityBehavior? behavior;
 
-        internal Entity(Vector2 position, EntityBehavior behavior, EntityController? controller)
+        internal Entity()
+        {
+        }
+
+        internal void Reset(Vector2 position, EntityBehavior behavior, EntityController? controller)
         {
                 Position = position;
                 this.behavior = behavior;
                 Controller = controller;
+                IsDestroyed = false;
+        }
+
+        internal void Release()
+        {
+                behavior = null;
+                Controller = null;
         }
 
         public Vector2 Position { get; set; }
@@ -32,6 +43,6 @@ public sealed class Entity
 
                 EntityInput input = Controller?.Invoke(this) ?? default;
                 if (!IsDestroyed)
-                        behavior(this, input, deltaSeconds);
+                        behavior?.Invoke(this, input, deltaSeconds);
         }
 }
