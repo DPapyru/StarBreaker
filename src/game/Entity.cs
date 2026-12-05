@@ -2,25 +2,6 @@ using System.Numerics;
 
 namespace StarBreaker.Game;
 
-public enum EntityButton
-{
-        Left,
-        Right,
-        Special
-}
-
-public enum EntityPressMode
-{
-        ShortPress,
-        LongPress,
-        ShortPressAfterPause,
-        LongPressAfterPause
-}
-
-public readonly record struct EntityButtonInput(EntityButton Button, EntityPressMode Mode);
-
-public readonly record struct EntityInput(Vector2 Move, ReadOnlyMemory<EntityButtonInput> Buttons = default);
-
 public delegate EntityInput EntityController(Entity entity);
 
 public delegate void EntityBehavior(Entity entity, EntityInput input, float deltaSeconds);

@@ -9,10 +9,14 @@ public sealed class EntityWorld
         private readonly Entity?[] entities = new Entity?[MaxEntities];
         private int entityCount;
         private bool updating;
+        private bool recyclePending;
 
         public Entity Spawn(Vector2 position, EntityBehavior behavior, EntityController? controller = null)
         {
                 ArgumentNullException.ThrowIfNull(behavior);
+                if (recyclePending && !updating)
+                        RecycleDestroyedEntities();
+
                 if (entityCount == MaxEntities)
                         throw new InvalidOperationException("The entity world is at capacity.");
 
@@ -29,7 +33,11 @@ public sealed class EntityWorld
                 if (updating)
                         throw new InvalidOperationException("The entity world is already updating.");
 
+                if (recyclePending)
+                        RecycleDestroyedEntities();
+
                 updating = true;
+                recyclePending = true;
                 try
                 {
                         int count = entityCount;
@@ -38,9 +46,10 @@ public sealed class EntityWorld
                 }
                 finally
                 {
-                        RecycleDestroyedEntities();
                         updating = false;
                 }
+
+                RecycleDestroyedEntities();
         }
 
         private void RecycleDestroyedEntities()
@@ -60,5 +69,6 @@ public sealed class EntityWorld
                 }
 
                 entityCount = liveCount;
+                recyclePending = false;
         }
 }
