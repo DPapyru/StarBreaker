@@ -1,3 +1,5 @@
+**READ ./coding-docs/项目规范.md**
+
 ## Global Rules
 
 - **Comments & Code:** Limit code comments to an absolute minimum; almost never add comments. Make the smallest necessary changes; reuse existing code whenever possible; avoid unnecessary scope expansion.
