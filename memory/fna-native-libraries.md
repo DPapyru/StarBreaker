@@ -10,3 +10,7 @@
 - 命令 `gh issue list --repo DPapyru/StarBreaker --state open --limit 50 --json number,title,url` 在沙箱内无法连接本机代理。通过授权网络以相同命令重试后成功取得 Issue 列表。这两项处理均无需修改游戏代码或配置。
 - 命令 `dotnet build /tmp/starbreaker-fna-check.*/Check.csproj -p:NuGetAudit=false` 返回退出码 1，输出 0 条错误。改用 `dotnet build /tmp/starbreaker-fna-check.*/Check.csproj --no-restore -m:1 -nr:false -p:UseSharedCompilation=false -v:diag` 成功编译临时检查程序，无需修改项目配置。通过 SDL 离屏 OpenGL 运行，实体坐标从 X=2 变为 X=46，画面包含 576 个蓝色像素，释放游戏后实体槽位已清理。
 - 命令 `bash src/game/start.sh` 从仓库根目录运行时找不到项目文件。命令 `bash ./start.sh` 从游戏目录运行时找不到 `libSDL3.so.0`。直接执行原脚本会因缺少解释器声明而报 `Exec format error`。脚本加上 `#!/bin/sh` 后按脚本位置定位项目和原生库，从仓库根目录、游戏目录和 `/tmp` 均通过 SDL 离屏启动验证。
+
+- HEAD `dca470fc5c71ffd43c80cdc50c69296b2cfb34b8`
+- 命令 `GH_PROMPT_DISABLED=1 gh issue list --repo DPapyru/StarBreaker --state all --search 'UI in:title' --limit 30 --json number,title,state,url` 在沙箱内无法连接本机代理。授权联网后用 `gh issue list --repo DPapyru/StarBreaker --state all --limit 100 --json number,title,state,url` 成功取得条目。
+- 命令 `SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy FNA3D_FORCE_DRIVER=OpenGL LD_LIBRARY_PATH="$PWD/.local/fna/lib64" dotnet /tmp/starbreaker-ui-check.jJ8Il8/bin/Debug/net8.0/Check.dll` 在 `RunOneFrame()` 结束后从后备缓冲区读回黑色。临时程序改为在 `RenderTarget2D` 中调用游戏绘制并读回像素，且显式设置游戏为激活状态，验证了按钮移入、点击、移出和取消点击。游戏代码和配置无须为此调整。
