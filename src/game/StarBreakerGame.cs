@@ -3,6 +3,8 @@
 using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
+using StarBreaker.UI;
 
 namespace StarBreaker;
 
@@ -13,11 +15,13 @@ public sealed class StarBreakerGame : Game
 
     public SpriteBatch _spriteBatch = null!;
     public Texture2D _pixel = null!;
+    public UiView _ui = null!;
 
     public StarBreakerGame()
     {
         new GraphicsDeviceManager(this);
         Window.Title = "StarBreaker";
+        IsMouseVisible = true;
     }
 
     [STAThread]
@@ -32,6 +36,7 @@ public sealed class StarBreakerGame : Game
         _spriteBatch = new SpriteBatch(GraphicsDevice);
         _pixel = new Texture2D(GraphicsDevice, 1, 1);
         _pixel.SetData(new[] { Color.White });
+        _ui = CreateDemoUi(_pixel);
 
         EntitySystem.Entities[DemoEntityIndex] = new Entity
         {
@@ -54,6 +59,12 @@ public sealed class StarBreakerGame : Game
     protected override void Update(GameTime gameTime)
     {
         EntitySystem.Update();
+        var mouse = Mouse.GetState();
+        var pointer = new Point(mouse.X, mouse.Y);
+        _ui.Update(
+            IsActive && GraphicsDevice.Viewport.Bounds.Contains(pointer) ? pointer : null,
+            mouse.LeftButton == ButtonState.Pressed
+        );
         base.Update(gameTime);
     }
 
@@ -62,6 +73,7 @@ public sealed class StarBreakerGame : Game
         GraphicsDevice.Clear(Color.Black);
         _spriteBatch.Begin();
         EntitySystem.Draw(_spriteBatch);
+        _ui.Draw(_spriteBatch);
         _spriteBatch.End();
         base.Draw(gameTime);
     }
@@ -84,5 +96,36 @@ public sealed class StarBreakerGame : Game
             DemoEntitySize
         );
         spriteBatch.Draw(_pixel, bounds, Color.CornflowerBlue);
+    }
+
+    public static UiView CreateDemoUi(Texture2D pixel)
+    {
+        var progress = 0;
+        return new UiView(
+            UiControls.Panel(
+                pixel,
+                new Rectangle(16, 16, 264, 132),
+                Color.DarkSlateGray,
+                UiControls.Panel(
+                    pixel,
+                    new Rectangle(8, 8, 248, 116),
+                    Color.DarkSlateBlue,
+                    UiControls.Button(
+                        pixel,
+                        new Rectangle(12, 12, 64, 32),
+                        Color.SteelBlue,
+                        () => progress = (progress + 1) % 5
+                    ),
+                    UiControls.ProgressBar(
+                        pixel,
+                        new Rectangle(88, 20, 148, 16),
+                        Color.MidnightBlue,
+                        Color.MediumSeaGreen,
+                        () => progress / 4f
+                    ),
+                    UiControls.InputField(pixel, new Rectangle(12, 60, 224, 36))
+                )
+            )
+        );
     }
 }
