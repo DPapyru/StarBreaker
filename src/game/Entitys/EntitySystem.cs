@@ -16,4 +16,13 @@ public static class EntitySystem
             entities[i] = default;
         }
     }
+
+    public static void Update()
+    {
+        int len = EntityLength;
+        for (int i = 0; i < len; ++i)
+        {
+            // TODO: 添加行为表更新
+        }
+    }
 }

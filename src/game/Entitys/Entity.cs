@@ -6,6 +6,7 @@ namespace StarBreaker;
 public struct Entity
 {
     // 所有实体必然有自己位置,设计如此
-    public Vector2 Entity_Pos;
+    public Vector2 entity_Pos;
     public int id;
+    public bool active;
 }
