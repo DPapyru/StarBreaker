@@ -1,0 +1,12 @@
+# FNA Linux 原生库
+
+- HEAD `8c71019b61e95acea0941b394c12c4d44d910c03`
+- 命令 `curl -fsSL --max-time 25 https://raw.githubusercontent.com/wiki/FNA-XNA/FNA/1%3A-Setting-Up-FNA.md` 在沙箱内无法连接本机代理，授权联网后该旧地址返回 404。安装文档现位于 `https://fna-xna.github.io/docs/1%3A-Setting-Up-FNA/`。
+- 命令 `ldd .local/fna/lib64/*.so*` 无法从常规查找路径解析 FAudio、FNA3D 依赖的 SDL3。启动进程时用 `LD_LIBRARY_PATH` 加入 `.local/fna/lib64` 后，`ldd -r` 能解析全部依赖。
+- FNA 26.12 的 Linux 映射查找 `libdav1dfile.so.0`，上游产物名为 `libdav1dfile.so`。在同一目录加入兼容符号链接后，FNA 的 `.NET 8` 绑定可调用 `df_linked_version`。
+
+- HEAD `d74bdd2c1667881218eeecd59e4d2ef70802cca7`
+- 命令 `cat coding-docs/项目规范.md memory/README.md coding-docs/To-AGENT-记忆.md` 找不到索引。用 `git ls-files memory` 定位并直接读取 `memory/fna-native-libraries.md`。
+- 命令 `gh issue list --repo DPapyru/StarBreaker --state open --limit 50 --json number,title,url` 在沙箱内无法连接本机代理。通过授权网络以相同命令重试后成功取得 Issue 列表。这两项处理均无需修改游戏代码或配置。
+- 命令 `dotnet build /tmp/starbreaker-fna-check.*/Check.csproj -p:NuGetAudit=false` 返回退出码 1，输出 0 条错误。改用 `dotnet build /tmp/starbreaker-fna-check.*/Check.csproj --no-restore -m:1 -nr:false -p:UseSharedCompilation=false -v:diag` 成功编译临时检查程序，无需修改项目配置。通过 SDL 离屏 OpenGL 运行，实体坐标从 X=2 变为 X=46，画面包含 576 个蓝色像素，释放游戏后实体槽位已清理。
+- 命令 `bash src/game/start.sh` 从仓库根目录运行时找不到项目文件。命令 `bash ./start.sh` 从游戏目录运行时找不到 `libSDL3.so.0`。直接执行原脚本会因缺少解释器声明而报 `Exec format error`。脚本加上 `#!/bin/sh` 后按脚本位置定位项目和原生库，从仓库根目录、游戏目录和 `/tmp` 均通过 SDL 离屏启动验证。
