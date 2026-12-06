@@ -13,7 +13,7 @@ public static class EntitySystem
 
         for (int i = EntityLength - 1; i >= 0; --i)
         {
-            entities[i] = new();
+            entities[i] = default;
         }
     }
 }
