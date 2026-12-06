@@ -6,41 +6,47 @@ public delegate EntityInput EntityController(Entity entity);
 
 public delegate void EntityBehavior(Entity entity, EntityInput input, float deltaSeconds);
 
-public sealed class Entity
+public readonly record struct Entity
 {
-        private EntityBehavior? behavior;
+        private readonly EntityWorld? world;
+        private readonly int slot;
+        private readonly long generation;
 
-        internal Entity()
+        internal Entity(EntityWorld world, int slot, long generation)
         {
+                this.world = world;
+                this.slot = slot;
+                this.generation = generation;
         }
 
-        internal void Reset(Vector2 position, EntityBehavior behavior, EntityController? controller)
+        public Vector2 Position
         {
-                Position = position;
-                this.behavior = behavior;
-                Controller = controller;
-                IsDestroyed = false;
+                get => State.Position;
+                set => State.Position = value;
         }
 
-        internal void Release()
+        public EntityController? Controller
         {
-                behavior = null;
-                Controller = null;
+                get => State.Controller;
+                set => State.Controller = value;
         }
 
-        public Vector2 Position { get; set; }
-        public EntityController? Controller { get; set; }
-        public bool IsDestroyed { get; private set; }
+        public bool IsDestroyed => world is null || world.IsDestroyed(slot, generation);
 
-        public void Destroy() => IsDestroyed = true;
-
-        internal void Update(float deltaSeconds)
+        public void Destroy()
         {
-                if (IsDestroyed)
-                        return;
-
-                EntityInput input = Controller?.Invoke(this) ?? default;
                 if (!IsDestroyed)
-                        behavior?.Invoke(this, input, deltaSeconds);
+                        State.IsDestroyed = true;
+        }
+
+        private ref EntityWorld.EntityState State
+        {
+                get
+                {
+                        if (world is null)
+                                throw new InvalidOperationException("The entity has no world.");
+
+                        return ref world.GetState(slot, generation);
+                }
         }
 }
