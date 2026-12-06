@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -9,21 +10,54 @@ namespace StarBreaker.UI;
 public sealed class UiView
 {
     public readonly record struct Element(
-        Action<SpriteBatch> Draw,
+        Action<SpriteBatch, Point> Draw,
         Func<Point, bool>? HitTest = null,
         Action? OnClick = null,
         Action? OnMouseEnter = null,
-        Action? OnMouseLeave = null
-    );
+        Action? OnMouseLeave = null,
+        Point Offset = default,
+        Element[]? Children = null
+    )
+    {
+        public Element(
+            Action<SpriteBatch> Draw,
+            Func<Point, bool>? HitTest = null,
+            Action? OnClick = null,
+            Action? OnMouseEnter = null,
+            Action? OnMouseLeave = null
+        )
+            : this(
+                (spriteBatch, _) => Draw(spriteBatch),
+                HitTest,
+                OnClick,
+                OnMouseEnter,
+                OnMouseLeave
+            ) { }
+    }
 
-    public readonly Element[] _elements;
+    public readonly (Element Element, Point Origin)[] _elements;
     public int _hoveredElement = -1;
     public int _pressedElement = -1;
     public bool _leftButtonWasPressed;
 
     public UiView(params Element[] elements)
     {
-        _elements = elements;
+        var positioned = new List<(Element Element, Point Origin)>();
+        AddElements(elements, Point.Zero);
+        _elements = positioned.ToArray();
+
+        void AddElements(Element[] siblings, Point parentOrigin)
+        {
+            foreach (var element in siblings)
+            {
+                var origin = parentOrigin + element.Offset;
+                positioned.Add((element, origin));
+                if (element.Children is { } children)
+                {
+                    AddElements(children, origin);
+                }
+            }
+        }
     }
 
     public void Update(Point? pointer, bool leftButtonPressed)
@@ -41,15 +75,15 @@ public sealed class UiView
 
         if (released && hovered >= 0 && hovered == _pressedElement)
         {
-            _elements[hovered].OnClick?.Invoke();
+            _elements[hovered].Element.OnClick?.Invoke();
         }
     }
 
     public void Draw(SpriteBatch spriteBatch)
     {
-        foreach (var element in _elements)
+        foreach (var (element, origin) in _elements)
         {
-            element.Draw(spriteBatch);
+            element.Draw(spriteBatch, origin);
         }
     }
 
@@ -57,7 +91,8 @@ public sealed class UiView
     {
         for (var index = _elements.Length - 1; index >= 0; index--)
         {
-            if (_elements[index].HitTest?.Invoke(pointer) == true)
+            var (element, origin) = _elements[index];
+            if (element.HitTest?.Invoke(pointer - origin) == true)
             {
                 return index;
             }
@@ -78,12 +113,12 @@ public sealed class UiView
 
         if (previous >= 0)
         {
-            _elements[previous].OnMouseLeave?.Invoke();
+            _elements[previous].Element.OnMouseLeave?.Invoke();
         }
 
         if (hovered >= 0)
         {
-            _elements[hovered].OnMouseEnter?.Invoke();
+            _elements[hovered].Element.OnMouseEnter?.Invoke();
         }
     }
 }
