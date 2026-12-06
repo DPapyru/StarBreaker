@@ -8,7 +8,7 @@ public static class EntitySystem
 {
     public delegate void EntityBehavior(ref Entity entity);
 
-    private static int _entityLength;
+    private static int _entityLength = 500;
     public static int EntityLength
     {
         get => _entityLength;
@@ -23,7 +23,6 @@ public static class EntitySystem
     public static Entity[] Entities { get; private set; } = new Entity[EntityLength];
     public static EntityBehavior?[] Behaviors { get; private set; } =
         new EntityBehavior[EntityLength];
-    private static int entityLength = 500;
 
     static EntitySystem()
     {
