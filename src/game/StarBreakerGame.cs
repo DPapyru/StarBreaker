@@ -36,18 +36,7 @@ public sealed class StarBreakerGame : Game
         _spriteBatch = new SpriteBatch(GraphicsDevice);
         _pixel = new Texture2D(GraphicsDevice, 1, 1);
         _pixel.SetData(new[] { Color.White });
-        _ui = new UiView(
-            CreateDemoPanel(
-                new Rectangle(16, 16, 296, 116),
-                Color.DarkSlateGray,
-                CreateDemoPanel(
-                    new Rectangle(12, 12, 272, 92),
-                    Color.DarkSlateBlue,
-                    CreateDemoButton(new Point(12, 22)),
-                    CreateDemoButton(new Point(148, 22))
-                )
-            )
-        );
+        _ui = CreateDemoUi(_pixel);
 
         EntitySystem.Entities[DemoEntityIndex] = new Entity
         {
@@ -109,44 +98,34 @@ public sealed class StarBreakerGame : Game
         spriteBatch.Draw(_pixel, bounds, Color.CornflowerBlue);
     }
 
-    public UiView.Element CreateDemoPanel(
-        Rectangle bounds,
-        Color color,
-        params UiView.Element[] children
-    )
+    public static UiView CreateDemoUi(Texture2D pixel)
     {
-        return new UiView.Element(
-            (spriteBatch, origin) =>
-                spriteBatch.Draw(
-                    _pixel,
-                    new Rectangle(origin.X, origin.Y, bounds.Width, bounds.Height),
-                    color
-                ),
-            Offset: new Point(bounds.X, bounds.Y),
-            Children: children
-        );
-    }
-
-    public UiView.Element CreateDemoButton(Point offset = default)
-    {
-        var bounds = new Rectangle(0, 0, 112, 48);
-        var hovered = false;
-        var selected = false;
-
-        return new UiView.Element(
-            (spriteBatch, origin) =>
-            {
-                var border = new Rectangle(origin.X, origin.Y, bounds.Width, bounds.Height);
-                var fill = border;
-                fill.Inflate(-2, -2);
-                spriteBatch.Draw(_pixel, border, hovered ? Color.White : Color.SlateGray);
-                spriteBatch.Draw(_pixel, fill, selected ? Color.SeaGreen : Color.MidnightBlue);
-            },
-            bounds.Contains,
-            OnClick: () => selected = !selected,
-            OnMouseEnter: () => hovered = true,
-            OnMouseLeave: () => hovered = false,
-            Offset: offset
+        var progress = 0;
+        return new UiView(
+            UiControls.Panel(
+                pixel,
+                new Rectangle(16, 16, 264, 132),
+                Color.DarkSlateGray,
+                UiControls.Panel(
+                    pixel,
+                    new Rectangle(8, 8, 248, 116),
+                    Color.DarkSlateBlue,
+                    UiControls.Button(
+                        pixel,
+                        new Rectangle(12, 12, 64, 32),
+                        Color.SteelBlue,
+                        () => progress = (progress + 1) % 5
+                    ),
+                    UiControls.ProgressBar(
+                        pixel,
+                        new Rectangle(88, 20, 148, 16),
+                        Color.MidnightBlue,
+                        Color.MediumSeaGreen,
+                        () => progress / 4f
+                    ),
+                    UiControls.InputField(pixel, new Rectangle(12, 60, 224, 36))
+                )
+            )
         );
     }
 }
