@@ -1,5 +1,7 @@
 **READ ./coding-docs/项目规范.md**
 
+工作前查阅 [通用记忆](./memory/README.md) 中与当前任务相关的记录，按 [记忆规范](./coding-docs/To-AGENT-记忆.md) 追加失败命令与修复记录。
+
 ## Global Rules
 
 - **Comments & Code:** Limit code comments to an absolute minimum; almost never add comments. Make the smallest necessary changes; reuse existing code whenever possible; avoid unnecessary scope expansion.

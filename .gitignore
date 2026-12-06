@@ -1,1 +1,5 @@
 /assets/
+/.local/
+/src/game/.godot/
+/src/game/bin/
+/src/game/obj/
