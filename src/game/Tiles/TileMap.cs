@@ -33,10 +33,7 @@ public sealed class TileMap
                 int elevationStep = DefaultElevationStep
         )
         {
-                if (tileSize <= 0)
-                {
-                        throw new ArgumentOutOfRangeException(nameof(tileSize));
-                }
+                ArgumentOutOfRangeException.ThrowIfNegativeOrZero(tileSize);
 
                 TileSize = tileSize;
                 ElevationStep = elevationStep;
@@ -45,15 +42,8 @@ public sealed class TileMap
 
         public void Resize(int width, int height)
         {
-                if (width <= 0)
-                {
-                        throw new ArgumentOutOfRangeException(nameof(width));
-                }
-
-                if (height <= 0)
-                {
-                        throw new ArgumentOutOfRangeException(nameof(height));
-                }
+                ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
+                ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
 
                 int total = checked(width * height);
                 if (_tiles.Length < total)
