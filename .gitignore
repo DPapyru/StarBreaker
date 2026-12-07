@@ -3,3 +3,5 @@
 /src/game/.godot/
 /src/game/bin/
 /src/game/obj/
+/.github/tools/ComplexityCheck/bin/
+/.github/tools/ComplexityCheck/obj/
