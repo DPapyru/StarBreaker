@@ -4,6 +4,8 @@ using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
+using StarBreaker.Input;
 
 namespace StarBreaker.UI;
 
@@ -16,7 +18,10 @@ public sealed class UiView
         Action? OnMouseEnter = null,
         Action? OnMouseLeave = null,
         Point Offset = default,
-        Element[]? Children = null
+        Element[]? Children = null,
+        Action<char>? OnTextInput = null,
+        Action<bool>? OnFocusChanged = null,
+        Point TextInputSize = default
     )
     {
         public Element(
@@ -38,7 +43,7 @@ public sealed class UiView
     public readonly (Element Element, Point Origin)[] _elements;
     public int _hoveredElement = -1;
     public int _pressedElement = -1;
-    public bool _leftButtonWasPressed;
+    public int _focusedElement = -1;
 
     public UiView(params Element[] elements)
     {
@@ -60,22 +65,121 @@ public sealed class UiView
         }
     }
 
-    public void Update(Point? pointer, bool leftButtonPressed)
+    public void Update()
     {
+        var pointer = InputSystem.Pointer;
         var hovered = pointer is Point position ? FindElement(position) : -1;
         SetHoveredElement(hovered);
+        UpdateMouseActions(pointer, hovered);
 
-        if (pointer is null || (leftButtonPressed && !_leftButtonWasPressed))
+        var hadFocus = _focusedElement >= 0;
+        UpdateFocusedElement();
+
+        InputSystem.UiCapturedMouse = hovered >= 0 || _pressedElement >= 0;
+        InputSystem.UiCapturedKeyboard = hadFocus || _focusedElement >= 0;
+    }
+
+    public void UpdateMouseActions(Point? pointer, int hovered)
+    {
+        if (InputSystem.IsMousePressed(MouseButton.Left))
         {
             _pressedElement = hovered;
+            SetFocusedElement(IsFocusable(hovered) ? hovered : -1);
+        }
+        else if (pointer is null)
+        {
+            _pressedElement = -1;
         }
 
-        var released = _leftButtonWasPressed && !leftButtonPressed;
-        _leftButtonWasPressed = leftButtonPressed;
+        HandleMouseRelease(hovered);
+    }
 
-        if (released && hovered >= 0 && hovered == _pressedElement)
+    public void HandleMouseRelease(int hovered)
+    {
+        if (
+            InputSystem.IsMouseReleased(MouseButton.Left)
+            && hovered >= 0
+            && hovered == _pressedElement
+        )
         {
             _elements[hovered].Element.OnClick?.Invoke();
+        }
+
+        if (!InputSystem.IsMouseDown(MouseButton.Left))
+        {
+            _pressedElement = -1;
+        }
+    }
+
+    public void UpdateFocusedElement()
+    {
+        if (_focusedElement < 0)
+        {
+            return;
+        }
+
+        if (InputSystem.IsKeyPressed(Keys.Escape))
+        {
+            SetFocusedElement(-1);
+            return;
+        }
+
+        var onTextInput = _elements[_focusedElement].Element.OnTextInput;
+        if (onTextInput is null)
+        {
+            return;
+        }
+
+        foreach (var character in InputSystem.TextInput)
+        {
+            onTextInput(character);
+        }
+    }
+
+    public bool IsFocusable(int index)
+    {
+        if (index < 0)
+        {
+            return false;
+        }
+
+        var element = _elements[index].Element;
+        return element.OnTextInput is not null || element.OnFocusChanged is not null;
+    }
+
+    public void SetFocusedElement(int focused)
+    {
+        if (focused == _focusedElement)
+        {
+            return;
+        }
+
+        var previous = _focusedElement;
+        _focusedElement = focused;
+
+        if (previous >= 0)
+        {
+            _elements[previous].Element.OnFocusChanged?.Invoke(false);
+        }
+
+        if (focused < 0)
+        {
+            InputSystem.EndTextInput();
+            return;
+        }
+
+        var (element, origin) = _elements[focused];
+        element.OnFocusChanged?.Invoke(true);
+        if (element.OnTextInput is not null)
+        {
+            var size = element.TextInputSize;
+            Rectangle? rect =
+                size.X > 0 && size.Y > 0 ? new Rectangle(origin.X, origin.Y, size.X, size.Y) : null;
+            InputSystem.BeginTextInput(rect);
+        }
+        else
+        {
+            InputSystem.EndTextInput();
         }
     }
 

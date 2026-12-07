@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using System.Text;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -70,9 +71,17 @@ public static class UiControls
         );
     }
 
-    public static UiView.Element InputField(Texture2D pixel, Rectangle bounds)
+    public static UiView.Element InputField(
+        Texture2D pixel,
+        Rectangle bounds,
+        Action<string>? onTextChanged = null,
+        string initialText = ""
+    )
     {
-        // TODO: 接入文本输入和编辑。
+        var localBounds = Place(bounds, Point.Zero);
+        var text = new StringBuilder(initialText);
+        var focused = false;
+
         return new UiView.Element(
             (batch, origin) =>
             {
@@ -81,11 +90,42 @@ public static class UiControls
                 batch.Draw(
                     pixel,
                     new Rectangle(field.X, field.Bottom - 1, field.Width, 1),
-                    Color.LightSlateGray
+                    focused ? Color.CornflowerBlue : Color.LightSlateGray
                 );
             },
-            Offset: bounds.Location
+            localBounds.Contains,
+            Offset: bounds.Location,
+            OnTextInput: character => ApplyTextInput(text, character, onTextChanged),
+            OnFocusChanged: isFocused => focused = isFocused,
+            TextInputSize: new Point(bounds.Width, bounds.Height)
         );
+    }
+
+    public static void ApplyTextInput(
+        StringBuilder text,
+        char character,
+        Action<string>? onTextChanged
+    )
+    {
+        if (character == '\b')
+        {
+            if (text.Length == 0)
+            {
+                return;
+            }
+
+            text.Length -= 1;
+            onTextChanged?.Invoke(text.ToString());
+            return;
+        }
+
+        if (char.IsControl(character))
+        {
+            return;
+        }
+
+        text.Append(character);
+        onTextChanged?.Invoke(text.ToString());
     }
 
     public static Rectangle Place(Rectangle bounds, Point origin)

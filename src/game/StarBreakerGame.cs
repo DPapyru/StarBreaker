@@ -4,6 +4,7 @@ using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
+using StarBreaker.Input;
 using StarBreaker.UI;
 
 namespace StarBreaker;
@@ -16,11 +17,13 @@ public sealed class StarBreakerGame : Game
     public SpriteBatch _spriteBatch = null!;
     public Texture2D _pixel = null!;
     public UiView _ui = null!;
+    public string _inputText = string.Empty;
+    public string _lastTitle = "StarBreaker";
 
     public StarBreakerGame()
     {
         new GraphicsDeviceManager(this);
-        Window.Title = "StarBreaker";
+        Window.Title = _lastTitle;
         IsMouseVisible = true;
     }
 
@@ -36,11 +39,15 @@ public sealed class StarBreakerGame : Game
         _spriteBatch = new SpriteBatch(GraphicsDevice);
         _pixel = new Texture2D(GraphicsDevice, 1, 1);
         _pixel.SetData(new[] { Color.White });
-        _ui = CreateDemoUi(_pixel);
+        _ui = CreateDemoUi(_pixel, text => _inputText = text);
+        InputSystem.Initialize();
 
         EntitySystem.Entities[DemoEntityIndex] = new Entity
         {
-            entity_Pos = new Vector2(0, (GraphicsDevice.Viewport.Height - DemoEntitySize) / 2),
+            entity_Pos = new Vector2(
+                (GraphicsDevice.Viewport.Width - DemoEntitySize) / 2f,
+                (GraphicsDevice.Viewport.Height - DemoEntitySize) / 2f
+            ),
             active = true,
         };
         EntitySystem.SetBehavior(DemoEntityIndex, MoveDemoEntity);
@@ -49,6 +56,9 @@ public sealed class StarBreakerGame : Game
 
     protected override void UnloadContent()
     {
+        InputSystem.Shutdown();
+        _inputText = string.Empty;
+        _lastTitle = "StarBreaker";
         EntitySystem.Entities[DemoEntityIndex] = default;
         EntitySystem.SetBehavior(DemoEntityIndex, null);
         EntitySystem.SetDrawBehavior(DemoEntityIndex, null);
@@ -58,13 +68,10 @@ public sealed class StarBreakerGame : Game
 
     protected override void Update(GameTime gameTime)
     {
+        InputSystem.Update(IsActive, GraphicsDevice.Viewport.Bounds);
+        _ui.Update();
+        SyncWindowTitle();
         EntitySystem.Update();
-        var mouse = Mouse.GetState();
-        var pointer = new Point(mouse.X, mouse.Y);
-        _ui.Update(
-            IsActive && GraphicsDevice.Viewport.Bounds.Contains(pointer) ? pointer : null,
-            mouse.LeftButton == ButtonState.Pressed
-        );
         base.Update(gameTime);
     }
 
@@ -80,10 +87,66 @@ public sealed class StarBreakerGame : Game
 
     public void MoveDemoEntity(ref Entity entity)
     {
-        entity.entity_Pos.X += 2;
-        if (entity.entity_Pos.X >= GraphicsDevice.Viewport.Width)
+        if (!InputSystem.UiCapturedKeyboard)
         {
-            entity.entity_Pos.X = -DemoEntitySize;
+            entity.entity_Pos.X += ReadAxis(Keys.A, Keys.Left, Keys.D, Keys.Right) * 4f;
+            entity.entity_Pos.Y += ReadAxis(Keys.W, Keys.Up, Keys.S, Keys.Down) * 4f;
+        }
+
+        if (
+            !InputSystem.UiCapturedMouse
+            && InputSystem.IsMousePressed(MouseButton.Left)
+            && InputSystem.Pointer is Point pointer
+        )
+        {
+            entity.entity_Pos = new Vector2(
+                pointer.X - DemoEntitySize / 2f,
+                pointer.Y - DemoEntitySize / 2f
+            );
+        }
+
+        entity.entity_Pos.X = Math.Clamp(
+            entity.entity_Pos.X,
+            0,
+            Math.Max(0, GraphicsDevice.Viewport.Width - DemoEntitySize)
+        );
+        entity.entity_Pos.Y = Math.Clamp(
+            entity.entity_Pos.Y,
+            0,
+            Math.Max(0, GraphicsDevice.Viewport.Height - DemoEntitySize)
+        );
+    }
+
+    public static float ReadAxis(Keys negativeA, Keys negativeB, Keys positiveA, Keys positiveB)
+    {
+        var value = 0f;
+        if (InputSystem.IsKeyDown(negativeA) || InputSystem.IsKeyDown(negativeB))
+        {
+            value -= 1f;
+        }
+
+        if (InputSystem.IsKeyDown(positiveA) || InputSystem.IsKeyDown(positiveB))
+        {
+            value += 1f;
+        }
+
+        return value;
+    }
+
+    public void SyncWindowTitle()
+    {
+        var composition = InputSystem.CompositionText;
+        var title =
+            _inputText.Length == 0 && composition.Length == 0
+                ? "StarBreaker"
+                : composition.Length > 0
+                    ? $"StarBreaker | {_inputText}[{composition}]"
+                    : $"StarBreaker | {_inputText}";
+
+        if (title != _lastTitle)
+        {
+            _lastTitle = title;
+            Window.Title = title;
         }
     }
 
@@ -98,7 +161,7 @@ public sealed class StarBreakerGame : Game
         spriteBatch.Draw(_pixel, bounds, Color.CornflowerBlue);
     }
 
-    public static UiView CreateDemoUi(Texture2D pixel)
+    public static UiView CreateDemoUi(Texture2D pixel, Action<string>? onTextChanged = null)
     {
         var progress = 0;
         return new UiView(
@@ -123,7 +186,11 @@ public sealed class StarBreakerGame : Game
                         Color.MediumSeaGreen,
                         () => progress / 4f
                     ),
-                    UiControls.InputField(pixel, new Rectangle(12, 60, 224, 36))
+                    UiControls.InputField(
+                        pixel,
+                        new Rectangle(12, 60, 224, 36),
+                        onTextChanged
+                    )
                 )
             )
         );
