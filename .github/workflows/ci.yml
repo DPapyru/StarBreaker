@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - dev
+      - master
+  push:
+    branches:
+      - dev
+      - master
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Check forbidden directories
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "$(git ls-files assets)" ]; then
+            echo "Error: files under assets/ must not be committed."
+            git ls-files assets
+            exit 1
+          fi
+
+      - name: Restore game project
+        run: dotnet restore src/game/StarBreaker.csproj
+
+      - name: Verify code formatting
+        run: dotnet format src/game/StarBreaker.csproj --no-restore --verify-no-changes
+
+      - name: Build Release with strict lint
+        run: dotnet build src/game/StarBreaker.csproj -c Release --no-restore
+
+      - name: Check cyclomatic complexity
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            RANGE="${{ github.event.pull_request.base.sha }}...HEAD"
+            CHANGED_COUNT=$(git diff --name-only "$RANGE" | wc -l | tr -d ' ')
+            mapfile -t CS_FILES < <(git diff --name-only --diff-filter=ACMR "$RANGE" -- 'src/game/*.cs')
+          elif [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
+            RANGE="${{ github.event.before }}..HEAD"
+            CHANGED_COUNT=$(git diff --name-only "$RANGE" | wc -l | tr -d ' ')
+            mapfile -t CS_FILES < <(git diff --name-only --diff-filter=ACMR "$RANGE" -- 'src/game/*.cs')
+          else
+            dotnet run --project .github/tools/ComplexityCheck/ComplexityCheck.csproj -c Release -- src/game
+            exit 0
+          fi
+
+          if [ "${#CS_FILES[@]}" -gt 0 ]; then
+            dotnet run --project .github/tools/ComplexityCheck/ComplexityCheck.csproj -c Release -- --changed-count "$CHANGED_COUNT" "${CS_FILES[@]}"
+          else
+            dotnet run --project .github/tools/ComplexityCheck/ComplexityCheck.csproj -c Release -- --changed-count "$CHANGED_COUNT"
+          fi
