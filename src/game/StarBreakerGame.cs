@@ -4,6 +4,8 @@ using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
+using StarBreaker.Entities;
+using StarBreaker.Entities.Components;
 using StarBreaker.Input;
 using StarBreaker.Tiles;
 using StarBreaker.UI;
@@ -12,8 +14,9 @@ namespace StarBreaker;
 
 public sealed class StarBreakerGame : Game
 {
-        public const int DemoEntityIndex = 0;
+        public const string DemoEntityTypeId = "demo";
         public const int DemoEntitySize = 24;
+        public const float DemoEntitySpeed = 240f;
         public const int DemoTileSize = 16;
         public const int DemoElevationStep = 12;
 
@@ -23,6 +26,7 @@ public sealed class StarBreakerGame : Game
         public UiView _ui = null!;
         public TileMap _tileMap = null!;
         public TileDrawAction _drawDemoTile = null!;
+        public Entity? _demoEntity;
         public Vector2 _cameraPos;
         public string _inputText = string.Empty;
         public string _lastTitle = "StarBreaker";
@@ -56,18 +60,21 @@ public sealed class StarBreakerGame : Game
                 PopulateDemoTileMap(_tileMap);
                 _drawDemoTile = DrawDemoTile;
                 InputSystem.Initialize();
-
-                EntitySystem.Entities[DemoEntityIndex] = new Entity
-                {
-                        entity_Pos = new Vector2(
+                EntitySystem.Initialize();
+                EntitySystem.SetBlueprint(
+                    DemoEntityTypeId,
+                    onSpawn: entity => entity.AddComponent(new EntityInputComponent()),
+                    onUpdate: MoveDemoEntity,
+                    onDraw: DrawDemoEntity
+                );
+                _demoEntity = EntitySystem.Spawn(
+                    DemoEntityTypeId,
+                    new Vector2(
                         (GraphicsDevice.Viewport.Width - DemoEntitySize) / 2f,
                         (GraphicsDevice.Viewport.Height - DemoEntitySize) / 2f
-                    ),
-                        active = true,
-                };
-                EntitySystem.SetBehavior(DemoEntityIndex, MoveDemoEntity);
-                EntitySystem.SetDrawBehavior(DemoEntityIndex, DrawDemoEntity);
-                UpdateCamera(EntitySystem.Entities[DemoEntityIndex].entity_Pos);
+                    )
+                );
+                UpdateCamera(_demoEntity.Position);
                 TileMap.ReleaseGcForLoading();
         }
 
@@ -77,9 +84,9 @@ public sealed class StarBreakerGame : Game
                 _inputText = string.Empty;
                 _lastTitle = "StarBreaker";
                 _cameraPos = Vector2.Zero;
-                EntitySystem.Entities[DemoEntityIndex] = default;
-                EntitySystem.SetBehavior(DemoEntityIndex, null);
-                EntitySystem.SetDrawBehavior(DemoEntityIndex, null);
+                EntitySystem.DespawnAll();
+                EntitySystem.UnregisterBlueprint(DemoEntityTypeId);
+                _demoEntity = null;
                 _tileMap?.UnloadAndReleaseGc();
                 _tileMap = null!;
                 _drawDemoTile = null!;
@@ -92,8 +99,12 @@ public sealed class StarBreakerGame : Game
                 InputSystem.Update(IsActive, GraphicsDevice.Viewport.Bounds);
                 _ui.Update();
                 SyncWindowTitle();
-                EntitySystem.Update();
-                UpdateCamera(EntitySystem.Entities[DemoEntityIndex].entity_Pos);
+                EntitySystem.Update((float)gameTime.ElapsedGameTime.TotalSeconds);
+                if (_demoEntity is { Active: true } demo)
+                {
+                        UpdateCamera(demo.Position);
+                }
+
                 base.Update(gameTime);
         }
 
@@ -114,13 +125,19 @@ public sealed class StarBreakerGame : Game
                 base.Draw(gameTime);
         }
 
-        public void MoveDemoEntity(ref Entity entity)
+        public void MoveDemoEntity(Entity entity, float dt)
         {
+                EntityInputComponent input = entity.GetComponent<EntityInputComponent>();
+                input.BeginFrame();
                 if (!InputSystem.UiCapturedKeyboard)
                 {
-                        entity.entity_Pos.X += ReadAxis(Keys.A, Keys.Left, Keys.D, Keys.Right) * 4f;
-                        entity.entity_Pos.Y += ReadAxis(Keys.W, Keys.Up, Keys.S, Keys.Down) * 4f;
+                        input.SetMoveIntent(new Vector2(
+                            ReadAxis(Keys.A, Keys.Left, Keys.D, Keys.Right),
+                            ReadAxis(Keys.W, Keys.Up, Keys.S, Keys.Down)
+                        ));
                 }
+
+                entity.Position += input.MoveIntent * DemoEntitySpeed * dt;
 
                 if (
                     !InputSystem.UiCapturedMouse
@@ -128,7 +145,7 @@ public sealed class StarBreakerGame : Game
                     && InputSystem.Pointer is Point pointer
                 )
                 {
-                        entity.entity_Pos = new Vector2(
+                        entity.Position = new Vector2(
                             _cameraPos.X + pointer.X - DemoEntitySize / 2f,
                             _cameraPos.Y + pointer.Y - DemoEntitySize / 2f
                         );
@@ -136,8 +153,8 @@ public sealed class StarBreakerGame : Game
 
                 int maxWorldX = Math.Max(0, _tileMap.Width * _tileMap.TileSize - DemoEntitySize);
                 int maxWorldY = Math.Max(0, _tileMap.Height * _tileMap.TileSize - DemoEntitySize);
-                entity.entity_Pos.X = Math.Clamp(entity.entity_Pos.X, 0, maxWorldX);
-                entity.entity_Pos.Y = Math.Clamp(entity.entity_Pos.Y, 0, maxWorldY);
+                entity.Position.X = Math.Clamp(entity.Position.X, 0, maxWorldX);
+                entity.Position.Y = Math.Clamp(entity.Position.Y, 0, maxWorldY);
         }
 
         public void UpdateCamera(Vector2 targetPos)
@@ -248,13 +265,13 @@ public sealed class StarBreakerGame : Game
                 spriteBatch.Draw(_pixel, destination, GetDemoTileColor(tile.Id, alt));
         }
 
-        public void DrawDemoEntity(in Entity entity, SpriteBatch spriteBatch)
+        public void DrawDemoEntity(Entity entity, SpriteBatch spriteBatch)
         {
-                int tileX = (int)((entity.entity_Pos.X + DemoEntitySize / 2f) / _tileMap.TileSize);
-                int tileY = (int)((entity.entity_Pos.Y + DemoEntitySize / 2f) / _tileMap.TileSize);
+                int tileX = (int)((entity.Position.X + DemoEntitySize / 2f) / _tileMap.TileSize);
+                int tileY = (int)((entity.Position.Y + DemoEntitySize / 2f) / _tileMap.TileSize);
                 int elevationOffset = _tileMap.GetElevation(tileX, tileY) * _tileMap.ElevationStep;
-                int screenX = (int)(entity.entity_Pos.X - _cameraPos.X);
-                int groundY = (int)(entity.entity_Pos.Y - _cameraPos.Y);
+                int screenX = (int)(entity.Position.X - _cameraPos.X);
+                int groundY = (int)(entity.Position.Y - _cameraPos.Y);
 
                 if (elevationOffset > 0)
                 {
