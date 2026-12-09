@@ -7,19 +7,34 @@ using Xunit;
 
 namespace StarBreaker.Tests.Unit;
 
+/// <summary>
+/// 验证 EntitySystem 对象池、生命周期回调、延迟销毁与组件存储的单元测试。
+/// </summary>
 [Collection("StaticSystems")]
 public sealed class EntitySystemTests
 {
+        /// <summary>
+        /// 用于验证实体组件挂载与重置行为的测试标签组件。
+        /// </summary>
         public sealed class TestTagComponent
         {
+                /// <summary>
+                /// 存储在测试组件中的整型标签值。
+                /// </summary>
                 public int Value;
         }
 
+        /// <summary>
+        /// 在每个测试前将 EntitySystem 重置为默认容量并清空蓝图。
+        /// </summary>
         public EntitySystemTests()
         {
                 EntitySystem.Initialize(EntitySystem.DefaultCapacity, clearBlueprints: true);
         }
 
+        /// <summary>
+        /// 验证初始化会预分配固定实体池，并在回收后复用原实体实例且递增代数。
+        /// </summary>
         [Fact]
         public void Initialize_PreAllocatesFixedPoolAndReusesSameInstances()
         {
@@ -44,6 +59,9 @@ public sealed class EntitySystemTests
                 Assert.Equal(new Vector2(3, 4), second.Position);
         }
 
+        /// <summary>
+        /// 验证更新仅对激活中的实体传入帧间隔时间并触发更新回调。
+        /// </summary>
         [Fact]
         public void Update_InvokesOnlyActiveEntitiesWithDeltaTime()
         {
@@ -63,6 +81,9 @@ public sealed class EntitySystemTests
                 Assert.Equal(0f, inactive.Position.X);
         }
 
+        /// <summary>
+        /// 验证更新迭代期间销毁实体会延迟回收至迭代结束，并使旧句柄失效以防止 ABA 复用问题。
+        /// </summary>
         [Fact]
         public void Despawn_DuringUpdate_DefersRecycleAndBlocksAbaHandleReuse()
         {
@@ -105,6 +126,9 @@ public sealed class EntitySystemTests
                 Assert.Same(replacement, resolved);
         }
 
+        /// <summary>
+        /// 验证实体组件的添加、安全读取、覆盖设置、移除以及销毁时重置行为。
+        /// </summary>
         [Fact]
         public void Components_SupportAddTryGetSetRemoveAndResetOnDespawn()
         {
@@ -132,6 +156,9 @@ public sealed class EntitySystemTests
                 Assert.False(entity.HasComponent<TestTagComponent>());
         }
 
+        /// <summary>
+        /// 验证生成回调抛出异常时会干净回滚已分配的实体池槽位。
+        /// </summary>
         [Fact]
         public void Spawn_RollsBackSlotWhenOnSpawnThrows()
         {
@@ -146,6 +173,9 @@ public sealed class EntitySystemTests
                 Assert.Equal(0, EntitySystem.ActiveCount);
         }
 
+        /// <summary>
+        /// 验证缺失蓝图或实体池耗尽时 TrySpawn 返回 false，且 DespawnAll 可恢复空闲槽位。
+        /// </summary>
         [Fact]
         public void TrySpawn_ReturnsFalseWhenMissingBlueprintOrPoolExhausted()
         {

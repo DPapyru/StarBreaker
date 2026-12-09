@@ -7,16 +7,29 @@ using Xunit;
 
 namespace StarBreaker.Tests.Unit;
 
+/// <summary>
+/// 验证 InputSystem 键盘、指针与文本输入状态追踪的单元测试。
+/// </summary>
 [Collection("StaticSystems")]
 public sealed class InputSystemTests
 {
+        /// <summary>
+        /// 文本输入测试期间预期缓冲的字符序列。
+        /// </summary>
         public static readonly char[] ExpectedBufferedChars = ['a', 'b'];
+
+        /// <summary>
+        /// 在每个测试前重置 InputSystem 状态。
+        /// </summary>
         public InputSystemTests()
         {
                 InputSystem.Shutdown();
                 InputSystem.Reset();
         }
 
+        /// <summary>
+        /// 验证连续帧更新中按键按下、按住与释放的状态切换。
+        /// </summary>
         [Fact]
         public void Update_TracksKeyTransitionsAcrossFrames()
         {
@@ -37,6 +50,9 @@ public sealed class InputSystemTests
                 Assert.True(InputSystem.IsKeyReleased(Keys.A));
         }
 
+        /// <summary>
+        /// 验证指针视口边界判定、鼠标位移与滚轮增量及按键边沿状态。
+        /// </summary>
         [Fact]
         public void Update_TracksPointerViewportAndMouseDeltas()
         {
@@ -75,6 +91,9 @@ public sealed class InputSystemTests
                 Assert.True(InputSystem.IsMouseReleased(MouseButton.Left));
         }
 
+        /// <summary>
+        /// 验证窗口失活时会清空指针、键鼠输入与输入法组合文本状态。
+        /// </summary>
         [Fact]
         public void Update_WhenInactive_ClearsInputsAndComposition()
         {
@@ -99,6 +118,9 @@ public sealed class InputSystemTests
                 InputSystem.EndTextInput();
         }
 
+        /// <summary>
+        /// 验证文本输入字符与输入法组合状态仅在启用文本输入后才会缓冲。
+        /// </summary>
         [Fact]
         public void BeginTextInput_BuffersCharactersUntilNextActiveUpdate()
         {

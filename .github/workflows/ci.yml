@@ -42,26 +42,20 @@ jobs:
             exit 1
           fi
 
-      - name: Restore game project
-        run: dotnet restore src/game/StarBreaker.csproj
+      - name: Restore solution
+        run: dotnet restore StarBreaker.sln
 
       - name: Verify code formatting
         run: dotnet format src/game/StarBreaker.csproj --no-restore --verify-no-changes
 
-      - name: Build Release with strict lint
-        run: dotnet build src/game/StarBreaker.csproj -c Release --no-restore
-
-      - name: Restore test project
-        run: dotnet restore src/tests/StarBreaker.Tests.csproj
-
       - name: Verify test formatting
         run: dotnet format src/tests/StarBreaker.Tests.csproj --no-restore --verify-no-changes
 
-      - name: Build test project
-        run: dotnet build src/tests/StarBreaker.Tests.csproj -c Release --no-restore
+      - name: Build solution Release with strict lint
+        run: dotnet build StarBreaker.sln -c Release --no-restore
 
       - name: Run tests
-        run: dotnet test src/tests/StarBreaker.Tests.csproj -c Release --no-build --verbosity normal
+        run: dotnet test StarBreaker.sln -c Release --no-build --verbosity normal
 
       - name: Report test baseline and git hash
         shell: bash

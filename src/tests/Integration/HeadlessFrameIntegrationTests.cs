@@ -12,9 +12,15 @@ using Xunit;
 
 namespace StarBreaker.Tests.Integration;
 
+/// <summary>
+/// 验证 UI、输入、TileMap、实体与组件在无头帧循环中协同工作的集成测试。
+/// </summary>
 [Collection("StaticSystems")]
 public sealed class HeadlessFrameIntegrationTests
 {
+        /// <summary>
+        /// 在每个集成测试执行前重置静态输入与实体系统状态。
+        /// </summary>
         public HeadlessFrameIntegrationTests()
         {
                 InputSystem.Shutdown();
@@ -22,6 +28,9 @@ public sealed class HeadlessFrameIntegrationTests
                 EntitySystem.Initialize(8, clearBlueprints: true);
         }
 
+        /// <summary>
+        /// 验证 UI 捕获输入时会阻断实体的键盘与指针移动，直到 UI 焦点释放。
+        /// </summary>
         [Fact]
         public void FrameLoop_UiCaptureBlocksEntityKeyboardAndMouseMovement()
         {
@@ -106,6 +115,9 @@ public sealed class HeadlessFrameIntegrationTests
                 Assert.Equal(new Vector2(300, 250), entity.Position);
         }
 
+        /// <summary>
+        /// 验证实体输入、瓦片碰撞、命中框重叠检测、伤害结算与延迟销毁在多帧更新中协同工作。
+        /// </summary>
         [Fact]
         public void EntityPipeline_InputMovementTileCollisionAttackAndDespawnWorkTogether()
         {

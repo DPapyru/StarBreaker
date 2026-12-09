@@ -9,14 +9,23 @@ using Xunit;
 
 namespace StarBreaker.Tests.Unit;
 
+/// <summary>
+/// 内置实体输入、瓦片碰撞、重叠检测与生命值组件的单元测试。
+/// </summary>
 [Collection("StaticSystems")]
 public sealed class EntityComponentsTests
 {
+        /// <summary>
+        /// 在每个测试运行前初始化实体池并清空蓝图。
+        /// </summary>
         public EntityComponentsTests()
         {
                 EntitySystem.Initialize(16, clearBlueprints: true);
         }
 
+        /// <summary>
+        /// 验证移动意图向量归一化以及动作按下、持续与释放的边沿状态追踪。
+        /// </summary>
         [Fact]
         public void EntityInput_NormalizesMoveIntentAndTracksActionEdges()
         {
@@ -42,6 +51,9 @@ public sealed class EntityComponentsTests
                 Assert.True(input.IsReleased(EntityActionIntent.Primary));
         }
 
+        /// <summary>
+        /// 验证瓦片碰撞体在高墙处滑动、在步高限制内登高阶梯，并遵守自定义阻挡回调与地图边界。
+        /// </summary>
         [Fact]
         public void TileCollider_SlidesAlongHighWallAndStepsUpWithinLimit()
         {
@@ -89,6 +101,9 @@ public sealed class EntityComponentsTests
                 Assert.Equal(0f, entity.Position.X);
         }
 
+        /// <summary>
+        /// 验证开启空洞瓦片阻挡后会阻止实体移入 ID 为 0 的瓦片。
+        /// </summary>
         [Fact]
         public void TileCollider_BlockVoidTiles_BlocksZeroIdTiles()
         {
@@ -107,6 +122,9 @@ public sealed class EntityComponentsTests
                 Assert.Equal(6f, entity.Position.X);
         }
 
+        /// <summary>
+        /// 验证图层与掩码过滤、重叠收集、分离向量计算以及禁用碰撞体时的行为。
+        /// </summary>
         [Fact]
         public void Collider_CollectsLayerFilteredOverlapsAndComputesSeparation()
         {
@@ -133,6 +151,9 @@ public sealed class EntityComponentsTests
                 Assert.Equal(0, playerCol.CollectOverlaps(player, overlaps));
         }
 
+        /// <summary>
+        /// 验证阵营过滤、HitId 去重、无敌时间窗口、治疗、致死判定以及命中记录环覆盖。
+        /// </summary>
         [Fact]
         public void Health_DeduplicatesHitsEnforcesTeamsAndInvulnerability()
         {
