@@ -10,15 +10,15 @@ using Xunit;
 namespace StarBreaker.Tests.Tools;
 
 /// <summary>
-/// Unit tests for the cyclomatic complexity checker tool.
+/// 圈复杂度检查工具的单元测试。
 /// </summary>
 public sealed class ComplexityCheckTests
 {
         /// <summary>
-        /// Verifies changed-file counts map to the expected complexity threshold.
+        /// 验证变更文件数量能够映射为预期的圈复杂度上限阈值。
         /// </summary>
-        /// <param name="changedCount">Number of changed files, or null for full-directory checks.</param>
-        /// <param name="expected">Expected maximum allowed cyclomatic complexity.</param>
+        /// <param name="changedCount">变更文件数量；检查整个游戏目录时为 null。</param>
+        /// <param name="expected">预期允许的最大圈复杂度。</param>
         [Theory]
         [InlineData(null, 18)]
         [InlineData(1, 9)]
@@ -32,7 +32,7 @@ public sealed class ComplexityCheckTests
         }
 
         /// <summary>
-        /// Verifies branch counting includes method control flow while excluding nested local functions.
+        /// 验证分支统计包含方法控制流，同时排除嵌套局部函数。
         /// </summary>
         [Fact]
         public void CalculateComplexity_CountsBranchesAndExcludesLocalFunctions()

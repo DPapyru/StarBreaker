@@ -10,18 +10,18 @@ using Xunit;
 namespace StarBreaker.Tests.Unit;
 
 /// <summary>
-/// Unit tests for UiView and UiControls hover, click, focus, and text input behavior.
+/// 验证 UiView 与 UiControls 悬停、点击、焦点与文本输入行为的单元测试。
 /// </summary>
 [Collection("StaticSystems")]
 public sealed class UiTests
 {
         /// <summary>
-        /// Shared viewport bounds used across UI frame updates.
+        /// UI 帧更新测试共用的视口范围。
         /// </summary>
         public static readonly Rectangle Viewport = new(0, 0, 400, 300);
 
         /// <summary>
-        /// Resets InputSystem state before each test.
+        /// 在每个测试前重置 InputSystem 状态。
         /// </summary>
         public UiTests()
         {
@@ -30,7 +30,7 @@ public sealed class UiTests
         }
 
         /// <summary>
-        /// Verifies nested button hover callbacks fire on enter and leave and clicks trigger only on same-element release.
+        /// 验证嵌套按钮在移入和移出时触发悬停回调，且仅在同一控件内释放时触发点击。
         /// </summary>
         [Fact]
         public void NestedButton_TriggersHoverAndClickOnlyWhenReleasedOnSameElement()
@@ -72,7 +72,7 @@ public sealed class UiTests
         }
 
         /// <summary>
-        /// Verifies input fields capture keyboard focus, apply text and backspace input, and unfocus on Escape or outside clicks.
+        /// 验证输入框捕获键盘焦点、处理字符与退格输入，并在按下 Escape 或点击外部区域时失焦。
         /// </summary>
         [Fact]
         public void InputField_CapturesFocusTextInputAndReleasesOnEscape()
@@ -119,7 +119,7 @@ public sealed class UiTests
         }
 
         /// <summary>
-        /// Verifies control characters are ignored and backspace on an empty buffer emits no change notification.
+        /// 验证控制字符会被忽略，且空缓冲区执行退格时不会触发变更通知。
         /// </summary>
         [Fact]
         public void ApplyTextInput_IgnoresControlCharsAndHandlesEmptyBackspace()

@@ -9,21 +9,21 @@ using Xunit;
 namespace StarBreaker.Tests.Unit;
 
 /// <summary>
-/// Unit tests for TileMap storage, buffer reuse, visibility culling, and coordinate math.
+/// 验证 TileMap 存储、缓冲区复用、可见裁剪与网格坐标计算的单元测试。
 /// </summary>
 public sealed class TileMapTests
 {
         /// <summary>
-        /// Expected tile IDs visited during visible region iteration tests.
+        /// 可见区域遍历测试中预期访问到的瓦片 ID 序列。
         /// </summary>
         public static readonly int[] ExpectedVisitedTileIds = [11, 12];
 
         /// <summary>
-        /// Verifies non-positive map width, height, or tile size throws an argument exception.
+        /// 验证非正数的地图宽度、高度或瓦片尺寸会抛出参数越界异常。
         /// </summary>
-        /// <param name="width">Map width in tiles.</param>
-        /// <param name="height">Map height in tiles.</param>
-        /// <param name="tileSize">Tile size in pixels.</param>
+        /// <param name="width">地图宽度（瓦片数）。</param>
+        /// <param name="height">地图高度（瓦片数）。</param>
+        /// <param name="tileSize">单个瓦片的像素尺寸。</param>
         [Theory]
         [InlineData(0, 10, 16)]
         [InlineData(10, 0, 16)]
@@ -39,7 +39,7 @@ public sealed class TileMapTests
         }
 
         /// <summary>
-        /// Verifies setting tiles preserves coordinates and updates maximum elevation tracking.
+        /// 验证设置瓦片时保持坐标一致并正确维护最大高程值。
         /// </summary>
         [Fact]
         public void SetTile_AndRefreshMaxZ_MaintainCoordinatesAndMaxElevation()
@@ -67,7 +67,7 @@ public sealed class TileMapTests
         }
 
         /// <summary>
-        /// Verifies resizing reuses the backing buffer when shrinking, resets state, and handles buffer release.
+        /// 验证先扩容后缩容时复用底层数组、清空状态并支持释放缓冲区。
         /// </summary>
         [Fact]
         public void Resize_LargerThenSmaller_ReusesBackingBufferAndResetsState()
@@ -94,7 +94,7 @@ public sealed class TileMapTests
         }
 
         /// <summary>
-        /// Verifies visible tile bounds include elevation padding and clamp to map boundaries.
+        /// 验证可见瓦片包围盒计算包含高程外扩并裁剪到地图边界内。
         /// </summary>
         [Fact]
         public void GetVisibleTileBounds_IncludesElevationPaddingAndClampsToMap()
@@ -113,7 +113,7 @@ public sealed class TileMapTests
         }
 
         /// <summary>
-        /// Verifies visible tile iteration and row read-only slices expose the expected tiles.
+        /// 验证可见瓦片遍历与按行只读切片返回预期的瓦片区域。
         /// </summary>
         [Fact]
         public void ForEachVisibleTile_AndRowSlices_VisitExpectedRegion()
@@ -135,11 +135,11 @@ public sealed class TileMapTests
         }
 
         /// <summary>
-        /// Verifies floor division returns mathematically floored quotients for positive and negative dividends.
+        /// 验证向下取整除法对正数与负数被除数均返回正确的数学下取整商。
         /// </summary>
-        /// <param name="value">Dividend value.</param>
-        /// <param name="divisor">Positive divisor value.</param>
-        /// <param name="expected">Expected floored quotient.</param>
+        /// <param name="value">被除数。</param>
+        /// <param name="divisor">正除数。</param>
+        /// <param name="expected">预期的向下取整商。</param>
         [Theory]
         [InlineData(15, 16, 0)]
         [InlineData(16, 16, 1)]

@@ -8,24 +8,24 @@ using Xunit;
 namespace StarBreaker.Tests.Unit;
 
 /// <summary>
-/// Unit tests for entity pooling, lifecycle hooks, deferred despawn, and component storage.
+/// 验证 EntitySystem 对象池、生命周期回调、延迟销毁与组件存储的单元测试。
 /// </summary>
 [Collection("StaticSystems")]
 public sealed class EntitySystemTests
 {
         /// <summary>
-        /// Sample component used to verify component attachment and reset behavior.
+        /// 用于验证实体组件挂载与重置行为的测试标签组件。
         /// </summary>
         public sealed class TestTagComponent
         {
                 /// <summary>
-                /// Tag value stored on the component.
+                /// 存储在测试组件中的整型标签值。
                 /// </summary>
                 public int Value;
         }
 
         /// <summary>
-        /// Resets the entity system to default capacity with cleared blueprints before each test.
+        /// 在每个测试前将 EntitySystem 重置为默认容量并清空蓝图。
         /// </summary>
         public EntitySystemTests()
         {
@@ -33,7 +33,7 @@ public sealed class EntitySystemTests
         }
 
         /// <summary>
-        /// Verifies initialization pre-allocates the pool and reuses entity instances with incremented generations.
+        /// 验证初始化会预分配固定实体池，并在回收后复用原实体实例且递增代数。
         /// </summary>
         [Fact]
         public void Initialize_PreAllocatesFixedPoolAndReusesSameInstances()
@@ -60,7 +60,7 @@ public sealed class EntitySystemTests
         }
 
         /// <summary>
-        /// Verifies updates invoke callbacks only on active entities with the provided delta time.
+        /// 验证更新仅对激活中的实体传入帧间隔时间并触发更新回调。
         /// </summary>
         [Fact]
         public void Update_InvokesOnlyActiveEntitiesWithDeltaTime()
@@ -82,7 +82,7 @@ public sealed class EntitySystemTests
         }
 
         /// <summary>
-        /// Verifies despawning during an update defers recycling until iteration ends and invalidates stale handles.
+        /// 验证更新迭代期间销毁实体会延迟回收至迭代结束，并使旧句柄失效以防止 ABA 复用问题。
         /// </summary>
         [Fact]
         public void Despawn_DuringUpdate_DefersRecycleAndBlocksAbaHandleReuse()
@@ -127,7 +127,7 @@ public sealed class EntitySystemTests
         }
 
         /// <summary>
-        /// Verifies adding, retrieving, replacing, removing, and resetting entity components on despawn.
+        /// 验证实体组件的添加、安全读取、覆盖设置、移除以及销毁时重置行为。
         /// </summary>
         [Fact]
         public void Components_SupportAddTryGetSetRemoveAndResetOnDespawn()
@@ -157,7 +157,7 @@ public sealed class EntitySystemTests
         }
 
         /// <summary>
-        /// Verifies failed spawn callbacks roll back the allocated pool slot cleanly.
+        /// 验证生成回调抛出异常时会干净回滚已分配的实体池槽位。
         /// </summary>
         [Fact]
         public void Spawn_RollsBackSlotWhenOnSpawnThrows()
@@ -174,7 +174,7 @@ public sealed class EntitySystemTests
         }
 
         /// <summary>
-        /// Verifies TrySpawn returns false for missing blueprints or exhausted pools and DespawnAll restores free slots.
+        /// 验证缺失蓝图或实体池耗尽时 TrySpawn 返回 false，且 DespawnAll 可恢复空闲槽位。
         /// </summary>
         [Fact]
         public void TrySpawn_ReturnsFalseWhenMissingBlueprintOrPoolExhausted()

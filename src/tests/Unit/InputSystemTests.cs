@@ -8,18 +8,18 @@ using Xunit;
 namespace StarBreaker.Tests.Unit;
 
 /// <summary>
-/// Unit tests for keyboard, pointer, and text input tracking in InputSystem.
+/// 验证 InputSystem 键盘、指针与文本输入状态追踪的单元测试。
 /// </summary>
 [Collection("StaticSystems")]
 public sealed class InputSystemTests
 {
         /// <summary>
-        /// Expected character sequence buffered during text input tests.
+        /// 文本输入测试期间预期缓冲的字符序列。
         /// </summary>
         public static readonly char[] ExpectedBufferedChars = ['a', 'b'];
 
         /// <summary>
-        /// Resets InputSystem state before each test.
+        /// 在每个测试前重置 InputSystem 状态。
         /// </summary>
         public InputSystemTests()
         {
@@ -28,7 +28,7 @@ public sealed class InputSystemTests
         }
 
         /// <summary>
-        /// Verifies key down, pressed, and released edge transitions across updates.
+        /// 验证连续帧更新中按键按下、按住与释放的状态切换。
         /// </summary>
         [Fact]
         public void Update_TracksKeyTransitionsAcrossFrames()
@@ -51,7 +51,7 @@ public sealed class InputSystemTests
         }
 
         /// <summary>
-        /// Verifies pointer viewport containment, mouse and scroll deltas, and button edge transitions.
+        /// 验证指针视口边界判定、鼠标位移与滚轮增量及按键边沿状态。
         /// </summary>
         [Fact]
         public void Update_TracksPointerViewportAndMouseDeltas()
@@ -92,7 +92,7 @@ public sealed class InputSystemTests
         }
 
         /// <summary>
-        /// Verifies an inactive window clears pointer, keyboard, mouse, and IME composition state.
+        /// 验证窗口失活时会清空指针、键鼠输入与输入法组合文本状态。
         /// </summary>
         [Fact]
         public void Update_WhenInactive_ClearsInputsAndComposition()
@@ -119,7 +119,7 @@ public sealed class InputSystemTests
         }
 
         /// <summary>
-        /// Verifies text input characters and IME composition buffer only while text input is active.
+        /// 验证文本输入字符与输入法组合状态仅在启用文本输入后才会缓冲。
         /// </summary>
         [Fact]
         public void BeginTextInput_BuffersCharactersUntilNextActiveUpdate()
