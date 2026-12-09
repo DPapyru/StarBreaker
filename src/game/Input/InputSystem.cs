@@ -34,6 +34,9 @@ public static class InputSystem
         public static string CompositionText = string.Empty;
         public static int CompositionStart;
         public static int CompositionLength;
+        public static long CurrentTickId;
+        public static bool HasActiveTickId;
+        public static int TickUpdateCount;
 
         public static void Initialize()
         {
@@ -77,6 +80,21 @@ public static class InputSystem
                 PendingTextInput.Clear();
                 TextInput.Clear();
                 ClearComposition();
+                CurrentTickId = 0;
+                HasActiveTickId = false;
+                TickUpdateCount = 0;
+        }
+
+        public static void BeginTick()
+        {
+                CurrentTickId++;
+                HasActiveTickId = false;
+                TickUpdateCount = 0;
+        }
+
+        public static bool IsSameTickSubStep(long tickId)
+        {
+                return HasActiveTickId && tickId == CurrentTickId;
         }
 
         public static void Update(bool isActive, Rectangle viewport)
@@ -85,6 +103,49 @@ public static class InputSystem
         }
 
         public static void Update(
+                bool isActive,
+                Rectangle viewport,
+                KeyboardState keyboard,
+                MouseState mouse
+        )
+        {
+                HasActiveTickId = false;
+                TickUpdateCount = 1;
+                SampleInput(isActive, viewport, keyboard, mouse);
+        }
+
+        public static void UpdateForTick(long tickId, bool isActive, Rectangle viewport)
+        {
+                if (IsSameTickSubStep(tickId))
+                {
+                        AdvanceSubStep(isActive, viewport);
+                        return;
+                }
+
+                UpdateForTick(tickId, isActive, viewport, Keyboard.GetState(), Mouse.GetState());
+        }
+
+        public static void UpdateForTick(
+                long tickId,
+                bool isActive,
+                Rectangle viewport,
+                KeyboardState keyboard,
+                MouseState mouse
+        )
+        {
+                if (IsSameTickSubStep(tickId))
+                {
+                        AdvanceSubStep(isActive, viewport);
+                        return;
+                }
+
+                CurrentTickId = tickId;
+                HasActiveTickId = true;
+                TickUpdateCount = 1;
+                SampleInput(isActive, viewport, keyboard, mouse);
+        }
+
+        public static void SampleInput(
                 bool isActive,
                 Rectangle viewport,
                 KeyboardState keyboard,
@@ -101,16 +162,7 @@ public static class InputSystem
                 if (!isActive)
                 {
                         CurrentKeyboard = default;
-                        CurrentMouse = new MouseState(
-                                mouse.X,
-                                mouse.Y,
-                                mouse.ScrollWheelValue,
-                                ButtonState.Released,
-                                ButtonState.Released,
-                                ButtonState.Released,
-                                ButtonState.Released,
-                                ButtonState.Released
-                        );
+                        CurrentMouse = CreateReleasedMouseState(mouse);
                         HasSample = true;
                         Pointer = null;
                         MouseDelta = Point.Zero;
@@ -126,13 +178,57 @@ public static class InputSystem
                         HasSample = true;
                 }
 
-                var pointer = new Point(mouse.X, mouse.Y);
-                Pointer = viewport.Contains(pointer) ? pointer : null;
+                Pointer = ResolvePointer(viewport, mouse);
                 MouseDelta = new Point(
                         CurrentMouse.X - PreviousMouse.X,
                         CurrentMouse.Y - PreviousMouse.Y
                 );
                 ScrollDelta = CurrentMouse.ScrollWheelValue - PreviousMouse.ScrollWheelValue;
+        }
+
+        public static void AdvanceSubStep(bool isActive, Rectangle viewport)
+        {
+                TickUpdateCount++;
+                PreviousKeyboard = CurrentKeyboard;
+                PreviousMouse = CurrentMouse;
+                IsWindowActive = isActive;
+                UiCapturedMouse = false;
+                UiCapturedKeyboard = false;
+                TextInput.Clear();
+                MouseDelta = Point.Zero;
+                ScrollDelta = 0;
+
+                if (!isActive)
+                {
+                        PendingTextInput.Clear();
+                        ClearComposition();
+                        CurrentKeyboard = default;
+                        CurrentMouse = CreateReleasedMouseState(CurrentMouse);
+                        Pointer = null;
+                        return;
+                }
+
+                Pointer = ResolvePointer(viewport, CurrentMouse);
+        }
+
+        public static MouseState CreateReleasedMouseState(MouseState mouse)
+        {
+                return new MouseState(
+                        mouse.X,
+                        mouse.Y,
+                        mouse.ScrollWheelValue,
+                        ButtonState.Released,
+                        ButtonState.Released,
+                        ButtonState.Released,
+                        ButtonState.Released,
+                        ButtonState.Released
+                );
+        }
+
+        public static Point? ResolvePointer(Rectangle viewport, MouseState mouse)
+        {
+                var pointer = new Point(mouse.X, mouse.Y);
+                return viewport.Contains(pointer) ? pointer : null;
         }
 
         public static void FlushTextInput(bool isActive)
