@@ -42,14 +42,49 @@ jobs:
             exit 1
           fi
 
-      - name: Restore game project
-        run: dotnet restore src/game/StarBreaker.csproj
+      - name: Restore solution
+        run: dotnet restore StarBreaker.sln
 
       - name: Verify code formatting
         run: dotnet format src/game/StarBreaker.csproj --no-restore --verify-no-changes
 
-      - name: Build Release with strict lint
-        run: dotnet build src/game/StarBreaker.csproj -c Release --no-restore
+      - name: Verify test formatting
+        run: dotnet format src/tests/StarBreaker.Tests.csproj --no-restore --verify-no-changes
+
+      - name: Build solution Release with strict lint
+        run: dotnet build StarBreaker.sln -c Release --no-restore
+
+      - name: Run tests
+        run: dotnet test StarBreaker.sln -c Release --no-build --verbosity normal
+
+      - name: Report test baseline and git hash
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "### Test Baseline & Git Hash Report"
+            echo ""
+            echo "| Test File | Created | Last Updated | Game Commits Since Test | Status |"
+            echo "| --- | --- | --- | ---: | --- |"
+            while IFS= read -r file; do
+              created=$(git log --diff-filter=A --follow --format="%cs (%h)" -- "$file" | tail -n 1 || true)
+              latest=$(git log -n 1 --format="%cs (%h)" -- "$file" || true)
+              latest_hash=$(git log -n 1 --format="%H" -- "$file" || true)
+              if [ -z "$created" ]; then
+                created="$latest"
+              fi
+              if [ -z "$latest_hash" ]; then
+                echo "| \`$file\` | uncommitted | uncommitted | - | Pending commit |"
+                continue
+              fi
+              lag=$(git rev-list --count "${latest_hash}..HEAD" -- src/game)
+              status="Up to date"
+              if [ "$lag" -gt 0 ]; then
+                status="Lagging (${lag} game commits)"
+              fi
+              echo "| \`$file\` | $created | $latest | $lag | $status |"
+            done < <(find src/tests -name '*.cs' -not -path '*/obj/*' -not -path '*/bin/*' | sort)
+          } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
 
       - name: Restore test project
         run: dotnet restore src/tests/StarBreaker.Tests.csproj
