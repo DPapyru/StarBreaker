@@ -1,6 +1,6 @@
 **READ ./coding-docs/项目规范.md**
 
-工作前查阅 [通用记忆](./memory/README.md) 中与当前任务相关的记录，按 [记忆规范](./coding-docs/To-AGENT-记忆.md) 追加失败命令与修复记录。
+工作前激活并遵循项目记忆 Skill [project-memory](./.agents/skills/project-memory/SKILL.md)，查阅 [通用记忆](./memory/README.md) 中与当前任务相关的记录，按 [记忆规范](./coding-docs/To-AGENT-记忆.md) 追加失败命令与修复记录。
 
 ## Global Rules
 
@@ -8,6 +8,7 @@
 - **File Granularity & Architecture:** Do not write monolithic files, and do not over-fragment into tiny SOLID interfaces that inflate context tracking for humans and AI. Prefer cohesive modules or C# `partial class` splits. Follow the 9-step human-AI workflow in `./coding-docs/项目规范.md`; when modified files depend on newly added files and the user questions them, explain *why* and *what* with both formal term definitions and plain-language explanations.
 - **Architecture Diagrams:** When replying or writing PR, Issue, or architecture explanations involving system structure, module relationships, call flows, or multi-file changes, draw GitHub-compatible Mermaid diagrams (using fenced `mermaid` blocks such as `flowchart`, `sequenceDiagram`, `classDiagram`, or `stateDiagram-v2`; quote labels containing parentheses or brackets, e.g. `id["Label (Info)"]`, and avoid unsupported diagram types, syntax, or HTML tags) so humans can quickly understand the architecture and perform Code Review.
 - **Images:** With explicit user authorization, you may read images autonomously.
+- **Skills:** Aside from the project memory skill ([project-memory](./.agents/skills/project-memory/SKILL.md)), all other project or external skills MUST wait for explicit user approval or direct user invocation before an agent uses them.
 - **Testing & Refactoring:** Do not enforce TDD/DDD. Write behavioral and usage-intent tests under `src/tests/` before/alongside refactoring so tests verify invariant behavior across changes. Test timestamps and git commit hashes are tracked by CI, not manually written in test files.
 - **Documentation vs. Git:** Avoid redundant documentation. Documents must strictly reflect the current architecture, never act as a changelog (Git handles history). Do not create standalone `TODO.md`; manage TODOs through Git commit messages, PRs, or issues.
 - **Agent Permissions:** Implementation agents MUST NOT modify documentation files directly. They may only propose documentation changes. Only designated documentation subagents (or the main agent acting as the doc writer) can write to docs.
