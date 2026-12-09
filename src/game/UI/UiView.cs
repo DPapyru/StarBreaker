@@ -45,6 +45,12 @@ public sealed class UiView
         public int _hoveredElement = -1;
         public int _pressedElement = -1;
         public int _focusedElement = -1;
+        public bool _isCapturingRawInput;
+        public Action<Keys>? _onRawKeyCaptured;
+        public Action<MouseButton>? _onRawMouseCaptured;
+        public Action? _onRawInputCancelled;
+
+        public bool IsCapturingRawInput => _isCapturingRawInput;
 
         public UiView(params Element[] elements)
         {
@@ -66,8 +72,52 @@ public sealed class UiView
                 }
         }
 
+        public void BeginRawInputCapture(
+                Action<Keys>? onKeyCaptured,
+                Action<MouseButton>? onMouseCaptured = null,
+                Action? onCancelled = null
+        )
+        {
+                CancelRawInputCapture();
+                SetFocusedElement(-1);
+                SetHoveredElement(-1);
+                _pressedElement = -1;
+                _isCapturingRawInput = true;
+                _onRawKeyCaptured = onKeyCaptured;
+                _onRawMouseCaptured = onMouseCaptured;
+                _onRawInputCancelled = onCancelled;
+        }
+
+        public void CancelRawInputCapture()
+        {
+                if (!_isCapturingRawInput)
+                {
+                        return;
+                }
+
+                Action? onCancelled = _onRawInputCancelled;
+                ClearRawInputCapture();
+                onCancelled?.Invoke();
+        }
+
+        public void ClearRawInputCapture()
+        {
+                _isCapturingRawInput = false;
+                _onRawKeyCaptured = null;
+                _onRawMouseCaptured = null;
+                _onRawInputCancelled = null;
+        }
+
         public void Update()
         {
+                if (_isCapturingRawInput)
+                {
+                        InputSystem.UiCapturedMouse = true;
+                        InputSystem.UiCapturedKeyboard = true;
+                        HandleRawInputCapture();
+                        return;
+                }
+
                 var pointer = InputSystem.Pointer;
                 var hovered = pointer is Point position ? FindElement(position) : -1;
                 SetHoveredElement(hovered);
@@ -76,8 +126,71 @@ public sealed class UiView
                 var hadFocus = _focusedElement >= 0;
                 UpdateFocusedElement();
 
-                InputSystem.UiCapturedMouse = hovered >= 0 || _pressedElement >= 0;
-                InputSystem.UiCapturedKeyboard = hadFocus || _focusedElement >= 0;
+                InputSystem.UiCapturedMouse = _isCapturingRawInput || hovered >= 0 || _pressedElement >= 0;
+                InputSystem.UiCapturedKeyboard = _isCapturingRawInput || hadFocus || _focusedElement >= 0;
+        }
+
+        public void HandleRawInputCapture()
+        {
+                if (InputSystem.IsKeyPressed(Keys.Escape))
+                {
+                        CancelRawInputCapture();
+                        return;
+                }
+
+                if (TryFindPressedKey(out Keys pressedKey))
+                {
+                        Action<Keys>? onKeyCaptured = _onRawKeyCaptured;
+                        ClearRawInputCapture();
+                        onKeyCaptured?.Invoke(pressedKey);
+                        return;
+                }
+
+                if (TryFindPressedMouseButton(out MouseButton pressedButton))
+                {
+                        Action<MouseButton>? onMouseCaptured = _onRawMouseCaptured;
+                        ClearRawInputCapture();
+                        onMouseCaptured?.Invoke(pressedButton);
+                }
+        }
+
+        public static bool TryFindPressedKey(out Keys pressedKey)
+        {
+                foreach (Keys key in InputSystem.CurrentKeyboard.GetPressedKeys())
+                {
+                        if (key != Keys.None && InputSystem.IsKeyPressed(key))
+                        {
+                                pressedKey = key;
+                                return true;
+                        }
+                }
+
+                pressedKey = Keys.None;
+                return false;
+        }
+
+        public static bool TryFindPressedMouseButton(out MouseButton pressedButton)
+        {
+                if (InputSystem.IsMousePressed(MouseButton.Left))
+                {
+                        pressedButton = MouseButton.Left;
+                        return true;
+                }
+
+                if (InputSystem.IsMousePressed(MouseButton.Right))
+                {
+                        pressedButton = MouseButton.Right;
+                        return true;
+                }
+
+                if (InputSystem.IsMousePressed(MouseButton.Middle))
+                {
+                        pressedButton = MouseButton.Middle;
+                        return true;
+                }
+
+                pressedButton = default;
+                return false;
         }
 
         public void UpdateMouseActions(Point? pointer, int hovered)
