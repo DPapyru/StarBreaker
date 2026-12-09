@@ -7,16 +7,29 @@ using Xunit;
 
 namespace StarBreaker.Tests.Unit;
 
+/// <summary>
+/// Unit tests for keyboard, pointer, and text input tracking in InputSystem.
+/// </summary>
 [Collection("StaticSystems")]
 public sealed class InputSystemTests
 {
+        /// <summary>
+        /// Expected character sequence buffered during text input tests.
+        /// </summary>
         public static readonly char[] ExpectedBufferedChars = ['a', 'b'];
+
+        /// <summary>
+        /// Resets InputSystem state before each test.
+        /// </summary>
         public InputSystemTests()
         {
                 InputSystem.Shutdown();
                 InputSystem.Reset();
         }
 
+        /// <summary>
+        /// Verifies key down, pressed, and released edge transitions across updates.
+        /// </summary>
         [Fact]
         public void Update_TracksKeyTransitionsAcrossFrames()
         {
@@ -37,6 +50,9 @@ public sealed class InputSystemTests
                 Assert.True(InputSystem.IsKeyReleased(Keys.A));
         }
 
+        /// <summary>
+        /// Verifies pointer viewport containment, mouse and scroll deltas, and button edge transitions.
+        /// </summary>
         [Fact]
         public void Update_TracksPointerViewportAndMouseDeltas()
         {
@@ -75,6 +91,9 @@ public sealed class InputSystemTests
                 Assert.True(InputSystem.IsMouseReleased(MouseButton.Left));
         }
 
+        /// <summary>
+        /// Verifies an inactive window clears pointer, keyboard, mouse, and IME composition state.
+        /// </summary>
         [Fact]
         public void Update_WhenInactive_ClearsInputsAndComposition()
         {
@@ -99,6 +118,9 @@ public sealed class InputSystemTests
                 InputSystem.EndTextInput();
         }
 
+        /// <summary>
+        /// Verifies text input characters and IME composition buffer only while text input is active.
+        /// </summary>
         [Fact]
         public void BeginTextInput_BuffersCharactersUntilNextActiveUpdate()
         {

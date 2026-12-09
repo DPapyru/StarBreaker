@@ -7,19 +7,34 @@ using Xunit;
 
 namespace StarBreaker.Tests.Unit;
 
+/// <summary>
+/// Unit tests for entity pooling, lifecycle hooks, deferred despawn, and component storage.
+/// </summary>
 [Collection("StaticSystems")]
 public sealed class EntitySystemTests
 {
+        /// <summary>
+        /// Sample component used to verify component attachment and reset behavior.
+        /// </summary>
         public sealed class TestTagComponent
         {
+                /// <summary>
+                /// Tag value stored on the component.
+                /// </summary>
                 public int Value;
         }
 
+        /// <summary>
+        /// Resets the entity system to default capacity with cleared blueprints before each test.
+        /// </summary>
         public EntitySystemTests()
         {
                 EntitySystem.Initialize(EntitySystem.DefaultCapacity, clearBlueprints: true);
         }
 
+        /// <summary>
+        /// Verifies initialization pre-allocates the pool and reuses entity instances with incremented generations.
+        /// </summary>
         [Fact]
         public void Initialize_PreAllocatesFixedPoolAndReusesSameInstances()
         {
@@ -44,6 +59,9 @@ public sealed class EntitySystemTests
                 Assert.Equal(new Vector2(3, 4), second.Position);
         }
 
+        /// <summary>
+        /// Verifies updates invoke callbacks only on active entities with the provided delta time.
+        /// </summary>
         [Fact]
         public void Update_InvokesOnlyActiveEntitiesWithDeltaTime()
         {
@@ -63,6 +81,9 @@ public sealed class EntitySystemTests
                 Assert.Equal(0f, inactive.Position.X);
         }
 
+        /// <summary>
+        /// Verifies despawning during an update defers recycling until iteration ends and invalidates stale handles.
+        /// </summary>
         [Fact]
         public void Despawn_DuringUpdate_DefersRecycleAndBlocksAbaHandleReuse()
         {
@@ -105,6 +126,9 @@ public sealed class EntitySystemTests
                 Assert.Same(replacement, resolved);
         }
 
+        /// <summary>
+        /// Verifies adding, retrieving, replacing, removing, and resetting entity components on despawn.
+        /// </summary>
         [Fact]
         public void Components_SupportAddTryGetSetRemoveAndResetOnDespawn()
         {
@@ -132,6 +156,9 @@ public sealed class EntitySystemTests
                 Assert.False(entity.HasComponent<TestTagComponent>());
         }
 
+        /// <summary>
+        /// Verifies failed spawn callbacks roll back the allocated pool slot cleanly.
+        /// </summary>
         [Fact]
         public void Spawn_RollsBackSlotWhenOnSpawnThrows()
         {
@@ -146,6 +173,9 @@ public sealed class EntitySystemTests
                 Assert.Equal(0, EntitySystem.ActiveCount);
         }
 
+        /// <summary>
+        /// Verifies TrySpawn returns false for missing blueprints or exhausted pools and DespawnAll restores free slots.
+        /// </summary>
         [Fact]
         public void TrySpawn_ReturnsFalseWhenMissingBlueprintOrPoolExhausted()
         {

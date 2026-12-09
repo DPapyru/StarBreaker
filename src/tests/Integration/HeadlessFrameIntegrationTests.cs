@@ -12,9 +12,15 @@ using Xunit;
 
 namespace StarBreaker.Tests.Integration;
 
+/// <summary>
+/// Headless frame-loop integration tests verifying UI, input, tilemap, entity, and component interactions.
+/// </summary>
 [Collection("StaticSystems")]
 public sealed class HeadlessFrameIntegrationTests
 {
+        /// <summary>
+        /// Resets static input and entity systems before each integration test.
+        /// </summary>
         public HeadlessFrameIntegrationTests()
         {
                 InputSystem.Shutdown();
@@ -22,6 +28,9 @@ public sealed class HeadlessFrameIntegrationTests
                 EntitySystem.Initialize(8, clearBlueprints: true);
         }
 
+        /// <summary>
+        /// Verifies UI input capture blocks entity keyboard and pointer movement until UI focus is released.
+        /// </summary>
         [Fact]
         public void FrameLoop_UiCaptureBlocksEntityKeyboardAndMouseMovement()
         {
@@ -106,6 +115,9 @@ public sealed class HeadlessFrameIntegrationTests
                 Assert.Equal(new Vector2(300, 250), entity.Position);
         }
 
+        /// <summary>
+        /// Verifies entity input, tile collision, hitbox overlap, damage, and deferred despawn work together across updates.
+        /// </summary>
         [Fact]
         public void EntityPipeline_InputMovementTileCollisionAttackAndDespawnWorkTogether()
         {

@@ -8,9 +8,22 @@ using Xunit;
 
 namespace StarBreaker.Tests.Unit;
 
+/// <summary>
+/// Unit tests for TileMap storage, buffer reuse, visibility culling, and coordinate math.
+/// </summary>
 public sealed class TileMapTests
 {
+        /// <summary>
+        /// Expected tile IDs visited during visible region iteration tests.
+        /// </summary>
         public static readonly int[] ExpectedVisitedTileIds = [11, 12];
+
+        /// <summary>
+        /// Verifies non-positive map width, height, or tile size throws an argument exception.
+        /// </summary>
+        /// <param name="width">Map width in tiles.</param>
+        /// <param name="height">Map height in tiles.</param>
+        /// <param name="tileSize">Tile size in pixels.</param>
         [Theory]
         [InlineData(0, 10, 16)]
         [InlineData(10, 0, 16)]
@@ -25,6 +38,9 @@ public sealed class TileMapTests
                 Assert.Throws<ArgumentOutOfRangeException>(() => new TileMap(width, height, tileSize));
         }
 
+        /// <summary>
+        /// Verifies setting tiles preserves coordinates and updates maximum elevation tracking.
+        /// </summary>
         [Fact]
         public void SetTile_AndRefreshMaxZ_MaintainCoordinatesAndMaxElevation()
         {
@@ -50,6 +66,9 @@ public sealed class TileMapTests
                 Assert.Equal(3, map.MaxZ);
         }
 
+        /// <summary>
+        /// Verifies resizing reuses the backing buffer when shrinking, resets state, and handles buffer release.
+        /// </summary>
         [Fact]
         public void Resize_LargerThenSmaller_ReusesBackingBufferAndResetsState()
         {
@@ -74,6 +93,9 @@ public sealed class TileMapTests
                 Assert.Equal(Rectangle.Empty, map.GetVisibleTileBounds(new Rectangle(0, 0, 64, 64)));
         }
 
+        /// <summary>
+        /// Verifies visible tile bounds include elevation padding and clamp to map boundaries.
+        /// </summary>
         [Fact]
         public void GetVisibleTileBounds_IncludesElevationPaddingAndClampsToMap()
         {
@@ -90,6 +112,9 @@ public sealed class TileMapTests
                 Assert.Equal(Rectangle.Empty, map.GetVisibleTileBounds(new Rectangle(0, 0, 0, 16)));
         }
 
+        /// <summary>
+        /// Verifies visible tile iteration and row read-only slices expose the expected tiles.
+        /// </summary>
         [Fact]
         public void ForEachVisibleTile_AndRowSlices_VisitExpectedRegion()
         {
@@ -109,6 +134,12 @@ public sealed class TileMapTests
                 Assert.Equal(12, rowSlice[1].Id);
         }
 
+        /// <summary>
+        /// Verifies floor division returns mathematically floored quotients for positive and negative dividends.
+        /// </summary>
+        /// <param name="value">Dividend value.</param>
+        /// <param name="divisor">Positive divisor value.</param>
+        /// <param name="expected">Expected floored quotient.</param>
         [Theory]
         [InlineData(15, 16, 0)]
         [InlineData(16, 16, 1)]

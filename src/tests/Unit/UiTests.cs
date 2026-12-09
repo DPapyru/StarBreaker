@@ -9,17 +9,29 @@ using Xunit;
 
 namespace StarBreaker.Tests.Unit;
 
+/// <summary>
+/// Unit tests for UiView and UiControls hover, click, focus, and text input behavior.
+/// </summary>
 [Collection("StaticSystems")]
 public sealed class UiTests
 {
+        /// <summary>
+        /// Shared viewport bounds used across UI frame updates.
+        /// </summary>
         public static readonly Rectangle Viewport = new(0, 0, 400, 300);
 
+        /// <summary>
+        /// Resets InputSystem state before each test.
+        /// </summary>
         public UiTests()
         {
                 InputSystem.Shutdown();
                 InputSystem.Reset();
         }
 
+        /// <summary>
+        /// Verifies nested button hover callbacks fire on enter and leave and clicks trigger only on same-element release.
+        /// </summary>
         [Fact]
         public void NestedButton_TriggersHoverAndClickOnlyWhenReleasedOnSameElement()
         {
@@ -59,6 +71,9 @@ public sealed class UiTests
                 Assert.Equal(1, clicks);
         }
 
+        /// <summary>
+        /// Verifies input fields capture keyboard focus, apply text and backspace input, and unfocus on Escape or outside clicks.
+        /// </summary>
         [Fact]
         public void InputField_CapturesFocusTextInputAndReleasesOnEscape()
         {
@@ -103,6 +118,9 @@ public sealed class UiTests
                 Assert.False(InputSystem.UiCapturedKeyboard);
         }
 
+        /// <summary>
+        /// Verifies control characters are ignored and backspace on an empty buffer emits no change notification.
+        /// </summary>
         [Fact]
         public void ApplyTextInput_IgnoresControlCharsAndHandlesEmptyBackspace()
         {

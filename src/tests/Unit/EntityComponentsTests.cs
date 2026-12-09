@@ -9,14 +9,23 @@ using Xunit;
 
 namespace StarBreaker.Tests.Unit;
 
+/// <summary>
+/// Unit tests for built-in entity input, tile collision, overlap, and health components.
+/// </summary>
 [Collection("StaticSystems")]
 public sealed class EntityComponentsTests
 {
+        /// <summary>
+        /// Initializes the entity pool with clean blueprints before each test.
+        /// </summary>
         public EntityComponentsTests()
         {
                 EntitySystem.Initialize(16, clearBlueprints: true);
         }
 
+        /// <summary>
+        /// Verifies move intent normalization and pressed, held, and released action edge tracking.
+        /// </summary>
         [Fact]
         public void EntityInput_NormalizesMoveIntentAndTracksActionEdges()
         {
@@ -42,6 +51,9 @@ public sealed class EntityComponentsTests
                 Assert.True(input.IsReleased(EntityActionIntent.Primary));
         }
 
+        /// <summary>
+        /// Verifies tile collision slides along blocking walls, steps up allowed elevations, and honors custom blockers and map bounds.
+        /// </summary>
         [Fact]
         public void TileCollider_SlidesAlongHighWallAndStepsUpWithinLimit()
         {
@@ -89,6 +101,9 @@ public sealed class EntityComponentsTests
                 Assert.Equal(0f, entity.Position.X);
         }
 
+        /// <summary>
+        /// Verifies enabling void-tile blocking prevents movement into zero-ID tiles.
+        /// </summary>
         [Fact]
         public void TileCollider_BlockVoidTiles_BlocksZeroIdTiles()
         {
@@ -107,6 +122,9 @@ public sealed class EntityComponentsTests
                 Assert.Equal(6f, entity.Position.X);
         }
 
+        /// <summary>
+        /// Verifies layer and mask filtering, overlap collection, separation calculation, and disabled-collider behavior.
+        /// </summary>
         [Fact]
         public void Collider_CollectsLayerFilteredOverlapsAndComputesSeparation()
         {
@@ -133,6 +151,9 @@ public sealed class EntityComponentsTests
                 Assert.Equal(0, playerCol.CollectOverlaps(player, overlaps));
         }
 
+        /// <summary>
+        /// Verifies team filtering, hit ID deduplication, invulnerability windows, healing, death, and tracked-hit rollover.
+        /// </summary>
         [Fact]
         public void Health_DeduplicatesHitsEnforcesTeamsAndInvulnerability()
         {

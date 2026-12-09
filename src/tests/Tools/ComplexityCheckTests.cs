@@ -9,8 +9,16 @@ using Xunit;
 
 namespace StarBreaker.Tests.Tools;
 
+/// <summary>
+/// Unit tests for the cyclomatic complexity checker tool.
+/// </summary>
 public sealed class ComplexityCheckTests
 {
+        /// <summary>
+        /// Verifies changed-file counts map to the expected complexity threshold.
+        /// </summary>
+        /// <param name="changedCount">Number of changed files, or null for full-directory checks.</param>
+        /// <param name="expected">Expected maximum allowed cyclomatic complexity.</param>
         [Theory]
         [InlineData(null, 18)]
         [InlineData(1, 9)]
@@ -23,6 +31,9 @@ public sealed class ComplexityCheckTests
                 Assert.Equal(expected, Program.ResolveLimit(changedCount));
         }
 
+        /// <summary>
+        /// Verifies branch counting includes method control flow while excluding nested local functions.
+        /// </summary>
         [Fact]
         public void CalculateComplexity_CountsBranchesAndExcludesLocalFunctions()
         {
