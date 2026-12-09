@@ -7,6 +7,7 @@ using Microsoft.Xna.Framework.Input;
 using StarBreaker.Entities;
 using StarBreaker.Entities.Components;
 using StarBreaker.Input;
+using StarBreaker.States;
 using StarBreaker.Tiles;
 using StarBreaker.UI;
 
@@ -23,13 +24,19 @@ public sealed class StarBreakerGame : Game
         public GraphicsDeviceManager _graphics;
         public SpriteBatch _spriteBatch = null!;
         public Texture2D _pixel = null!;
-        public UiView _ui = null!;
-        public TileMap _tileMap = null!;
-        public TileDrawAction _drawDemoTile = null!;
+        public SystemFontRenderer? _fontRenderer;
+        public GameSettings _settings = null!;
+        public GameStateManager _stateManager = null!;
+        public GameMenuViews _menus = null!;
+        public UiView? _ui;
+        public TileMap? _tileMap;
+        public TileDrawAction? _drawDemoTile;
         public Entity? _demoEntity;
         public Vector2 _cameraPos;
         public string _inputText = string.Empty;
         public string _lastTitle = "StarBreaker";
+        public long _tickId = 1;
+        public bool _stepExecutedInTick;
 
         public StarBreakerGame()
         {
@@ -50,134 +57,289 @@ public sealed class StarBreakerGame : Game
                 _spriteBatch = new SpriteBatch(GraphicsDevice);
                 _pixel = new Texture2D(GraphicsDevice, 1, 1);
                 _pixel.SetData(new[] { Color.White });
-                _ui = CreateDemoUi(_pixel, text => _inputText = text);
-                _tileMap = new TileMap(
-                    TileMap.DefaultWidth,
-                    TileMap.DefaultHeight,
-                    DemoTileSize,
-                    DemoElevationStep
-                );
-                PopulateDemoTileMap(_tileMap);
-                _drawDemoTile = DrawDemoTile;
+                _fontRenderer = SystemFontRenderer.Create(GraphicsDevice);
                 InputSystem.Initialize();
-                EntitySystem.Initialize();
-                EntitySystem.SetBlueprint(
-                    DemoEntityTypeId,
-                    onSpawn: entity => entity.AddComponent(new EntityInputComponent()),
-                    onUpdate: MoveDemoEntity,
-                    onDraw: DrawDemoEntity
+                _settings = new GameSettings();
+                _stateManager = new GameStateManager(OnEnterInGame, OnExitInGame, Exit);
+                _menus = new GameMenuViews(
+                        _pixel,
+                        _fontRenderer,
+                        _settings,
+                        _stateManager,
+                        StartGameLoading,
+                        ApplySettings
                 );
-                _demoEntity = EntitySystem.Spawn(
-                    DemoEntityTypeId,
-                    new Vector2(
-                        (GraphicsDevice.Viewport.Width - DemoEntitySize) / 2f,
-                        (GraphicsDevice.Viewport.Height - DemoEntitySize) / 2f
-                    )
-                );
-                UpdateCamera(_demoEntity.Position);
-                TileMap.ReleaseGcForLoading();
+                ApplySettings();
         }
 
         protected override void UnloadContent()
         {
                 InputSystem.Shutdown();
-                _inputText = string.Empty;
-                _lastTitle = "StarBreaker";
-                _cameraPos = Vector2.Zero;
-                EntitySystem.DespawnAll();
-                EntitySystem.UnregisterBlueprint(DemoEntityTypeId);
-                _demoEntity = null;
-                _tileMap?.UnloadAndReleaseGc();
-                _tileMap = null!;
-                _drawDemoTile = null!;
+                OnExitInGame();
+                _fontRenderer?.Dispose();
+                _fontRenderer = null;
                 _pixel?.Dispose();
+                _pixel = null!;
                 _spriteBatch?.Dispose();
+                _spriteBatch = null!;
+        }
+
+        protected override bool BeginDraw()
+        {
+                _stepExecutedInTick = false;
+                _tickId++;
+                return base.BeginDraw();
         }
 
         protected override void Update(GameTime gameTime)
         {
-                InputSystem.Update(IsActive, GraphicsDevice.Viewport.Bounds);
-                _ui.Update();
-                SyncWindowTitle();
-                EntitySystem.Update((float)gameTime.ElapsedGameTime.TotalSeconds);
-                if (_demoEntity is { Active: true } demo)
+                if (!_settings.FrameSkipEnabled && _stepExecutedInTick)
                 {
-                        UpdateCamera(demo.Position);
+                        ResetElapsedTime();
+                        return;
                 }
 
+                bool isFirstStepInTick = !_stepExecutedInTick;
+                _stepExecutedInTick = true;
+                InputSystem.UpdateForTick(_tickId, IsActive, GraphicsDevice.Viewport.Bounds);
+                UpdateCurrentState((float)gameTime.ElapsedGameTime.TotalSeconds, isFirstStepInTick);
                 base.Update(gameTime);
         }
 
         protected override void Draw(GameTime gameTime)
         {
                 GraphicsDevice.Clear(Color.Black);
-                var worldViewport = new Rectangle(
-                    (int)_cameraPos.X,
-                    (int)_cameraPos.Y,
-                    GraphicsDevice.Viewport.Width,
-                    GraphicsDevice.Viewport.Height
-                );
                 _spriteBatch.Begin();
-                _tileMap.Draw(_spriteBatch, worldViewport, _drawDemoTile);
-                EntitySystem.Draw(_spriteBatch);
-                _ui.Draw(_spriteBatch);
+                if (
+                        _stateManager.CurrentState == GameScreenState.InGame
+                        && _tileMap is TileMap tileMap
+                        && _ui is UiView ui
+                        && _drawDemoTile is TileDrawAction drawTile
+                )
+                {
+                        var worldViewport = new Rectangle(
+                                (int)_cameraPos.X,
+                                (int)_cameraPos.Y,
+                                GraphicsDevice.Viewport.Width,
+                                GraphicsDevice.Viewport.Height
+                        );
+                        tileMap.Draw(_spriteBatch, worldViewport, drawTile);
+                        EntitySystem.Draw(_spriteBatch);
+                        ui.Draw(_spriteBatch);
+                }
+                else
+                {
+                        _menus.DrawActiveView(_spriteBatch);
+                }
+
                 _spriteBatch.End();
                 base.Draw(gameTime);
         }
 
+        public void ApplySettings()
+        {
+                IsFixedTimeStep = true;
+                TargetElapsedTime = _settings.TargetElapsedTime;
+                if (_graphics.SynchronizeWithVerticalRetrace != _settings.VSyncEnabled)
+                {
+                        _graphics.SynchronizeWithVerticalRetrace = _settings.VSyncEnabled;
+                        _graphics.ApplyChanges();
+                }
+        }
+
+        public void StartGameLoading()
+        {
+                _stateManager.StartLoading(
+                        new LoadingTask("Allocating TileMap", AllocateDemoTileMap),
+                        new LoadingTask("Generating World", PopulateDemoWorld),
+                        new LoadingTask("Spawning Entities & UI", InitializeDemoGameplay),
+                        new LoadingTask("Finalizing Assets", FinalizeDemoLoading)
+                );
+        }
+
+        public void AllocateDemoTileMap()
+        {
+                _tileMap = new TileMap(
+                        TileMap.DefaultWidth,
+                        TileMap.DefaultHeight,
+                        DemoTileSize,
+                        DemoElevationStep
+                );
+        }
+
+        public void PopulateDemoWorld()
+        {
+                if (_tileMap is not TileMap tileMap)
+                {
+                        return;
+                }
+
+                PopulateDemoTileMap(tileMap);
+                _drawDemoTile = DrawDemoTile;
+        }
+
+        public void InitializeDemoGameplay()
+        {
+                EntitySystem.Initialize();
+                RegisterDemoBlueprint();
+                SpawnDemoEntity();
+                _ui = CreateDemoUi(_pixel, text => _inputText = text);
+        }
+
+        public static void FinalizeDemoLoading()
+        {
+                // TODO(#24): 接入资产管理类加载与释放游戏资产
+                TileMap.ReleaseGcForLoading();
+        }
+
+        public void RegisterDemoBlueprint()
+        {
+                EntitySystem.SetBlueprint(
+                        DemoEntityTypeId,
+                        onSpawn: entity => entity.AddComponent(new EntityInputComponent()),
+                        onUpdate: MoveDemoEntity,
+                        onDraw: DrawDemoEntity
+                );
+        }
+
+        public void SpawnDemoEntity()
+        {
+                _demoEntity = EntitySystem.Spawn(
+                        DemoEntityTypeId,
+                        new Vector2(
+                                (GraphicsDevice.Viewport.Width - DemoEntitySize) / 2f,
+                                (GraphicsDevice.Viewport.Height - DemoEntitySize) / 2f
+                        )
+                );
+                UpdateCamera(_demoEntity.Position);
+        }
+
+        public void OnEnterInGame()
+        {
+                ResetElapsedTime();
+        }
+
+        public void OnExitInGame()
+        {
+                _demoEntity = null;
+                EntitySystem.DespawnAll();
+                EntitySystem.UnregisterBlueprint(DemoEntityTypeId);
+                _tileMap?.UnloadAndReleaseGc();
+                _tileMap = null;
+                _drawDemoTile = null;
+                _ui = null;
+                _inputText = string.Empty;
+                _cameraPos = Vector2.Zero;
+                InputSystem.EndTextInput();
+                ResetElapsedTime();
+                SyncWindowTitle();
+        }
+
+        public void UpdateCurrentState(float dt, bool isFirstStepInTick = true)
+        {
+                switch (_stateManager.CurrentState)
+                {
+                        case GameScreenState.StartupMenu:
+                        case GameScreenState.Settings:
+                                _menus.UpdateActiveView();
+                                break;
+                        case GameScreenState.Loading:
+                                _menus.UpdateActiveView();
+                                if (isFirstStepInTick)
+                                {
+                                        _stateManager.UpdateLoading();
+                                }
+
+                                break;
+                        case GameScreenState.InGame:
+                                UpdateInGame(dt);
+                                break;
+                }
+        }
+
+        public void UpdateInGame(float dt)
+        {
+                _ui?.Update();
+                SyncWindowTitle();
+                if (!InputSystem.UiCapturedKeyboard && InputSystem.IsKeyPressed(Keys.Escape))
+                {
+                        _stateManager.ReturnToStartupMenu();
+                        return;
+                }
+
+                EntitySystem.Update(dt);
+                if (_demoEntity is { Active: true } demo)
+                {
+                        UpdateCamera(demo.Position);
+                }
+        }
+
         public void MoveDemoEntity(Entity entity, float dt)
         {
+                if (_tileMap is not TileMap tileMap)
+                {
+                        return;
+                }
+
                 EntityInputComponent input = entity.GetComponent<EntityInputComponent>();
                 input.BeginFrame();
-                if (!InputSystem.UiCapturedKeyboard)
-                {
-                        input.SetMoveIntent(new Vector2(
-                            ReadAxis(Keys.A, Keys.Left, Keys.D, Keys.Right),
-                            ReadAxis(Keys.W, Keys.Up, Keys.S, Keys.Down)
-                        ));
-                }
+                input.SetMoveIntent(new Vector2(
+                        ReadActionAxis(BindableAction.MoveLeft, BindableAction.MoveRight),
+                        ReadActionAxis(BindableAction.MoveUp, BindableAction.MoveDown)
+                ));
+                input.SetAction(EntityActionIntent.Jump, IsGameplayActionDown(BindableAction.Jump));
+                input.SetAction(EntityActionIntent.Primary, IsGameplayActionDown(BindableAction.MousePrimary));
+                input.SetAction(EntityActionIntent.Secondary, IsGameplayActionDown(BindableAction.MouseSecondary));
 
                 entity.Position += input.MoveIntent * DemoEntitySpeed * dt;
 
                 if (
-                    !InputSystem.UiCapturedMouse
-                    && InputSystem.IsMousePressed(MouseButton.Left)
-                    && InputSystem.Pointer is Point pointer
+                        !InputSystem.UiCapturedMouse
+                        && IsGameplayActionPressed(BindableAction.MousePrimary)
+                        && InputSystem.Pointer is Point pointer
                 )
                 {
                         entity.Position = new Vector2(
-                            _cameraPos.X + pointer.X - DemoEntitySize / 2f,
-                            _cameraPos.Y + pointer.Y - DemoEntitySize / 2f
+                                _cameraPos.X + pointer.X - DemoEntitySize / 2f,
+                                _cameraPos.Y + pointer.Y - DemoEntitySize / 2f
                         );
                 }
 
-                int maxWorldX = Math.Max(0, _tileMap.Width * _tileMap.TileSize - DemoEntitySize);
-                int maxWorldY = Math.Max(0, _tileMap.Height * _tileMap.TileSize - DemoEntitySize);
+                int maxWorldX = Math.Max(0, tileMap.Width * tileMap.TileSize - DemoEntitySize);
+                int maxWorldY = Math.Max(0, tileMap.Height * tileMap.TileSize - DemoEntitySize);
                 entity.Position.X = Math.Clamp(entity.Position.X, 0, maxWorldX);
                 entity.Position.Y = Math.Clamp(entity.Position.Y, 0, maxWorldY);
         }
 
-        public void UpdateCamera(Vector2 targetPos)
+        public bool IsBindingCapturedByUi(BindableAction action)
         {
-                int maxCameraX = Math.Max(0, _tileMap.Width * _tileMap.TileSize - GraphicsDevice.Viewport.Width);
-                int maxCameraY = Math.Max(0, _tileMap.Height * _tileMap.TileSize - GraphicsDevice.Viewport.Height);
-                float desiredX = targetPos.X + DemoEntitySize / 2f - GraphicsDevice.Viewport.Width / 2f;
-                float desiredY = targetPos.Y + DemoEntitySize / 2f - GraphicsDevice.Viewport.Height / 2f;
-                _cameraPos = new Vector2(
-                    Math.Clamp(desiredX, 0, maxCameraX),
-                    Math.Clamp(desiredY, 0, maxCameraY)
-                );
+                return _settings.GetBinding(action).Kind switch
+                {
+                        InputBindingKind.Keyboard => InputSystem.UiCapturedKeyboard,
+                        InputBindingKind.Mouse => InputSystem.UiCapturedMouse,
+                        _ => false,
+                };
         }
 
-        public static float ReadAxis(Keys negativeA, Keys negativeB, Keys positiveA, Keys positiveB)
+        public bool IsGameplayActionDown(BindableAction action)
+        {
+                return !IsBindingCapturedByUi(action) && _settings.IsActionDown(action);
+        }
+
+        public bool IsGameplayActionPressed(BindableAction action)
+        {
+                return !IsBindingCapturedByUi(action) && _settings.IsActionPressed(action);
+        }
+
+        public float ReadActionAxis(BindableAction negativeAction, BindableAction positiveAction)
         {
                 var value = 0f;
-                if (InputSystem.IsKeyDown(negativeA) || InputSystem.IsKeyDown(negativeB))
+                if (IsGameplayActionDown(negativeAction))
                 {
                         value -= 1f;
                 }
 
-                if (InputSystem.IsKeyDown(positiveA) || InputSystem.IsKeyDown(positiveB))
+                if (IsGameplayActionDown(positiveAction))
                 {
                         value += 1f;
                 }
@@ -185,15 +347,32 @@ public sealed class StarBreakerGame : Game
                 return value;
         }
 
+        public void UpdateCamera(Vector2 targetPos)
+        {
+                if (_tileMap is not TileMap tileMap)
+                {
+                        return;
+                }
+
+                int maxCameraX = Math.Max(0, tileMap.Width * tileMap.TileSize - GraphicsDevice.Viewport.Width);
+                int maxCameraY = Math.Max(0, tileMap.Height * tileMap.TileSize - GraphicsDevice.Viewport.Height);
+                float desiredX = targetPos.X + DemoEntitySize / 2f - GraphicsDevice.Viewport.Width / 2f;
+                float desiredY = targetPos.Y + DemoEntitySize / 2f - GraphicsDevice.Viewport.Height / 2f;
+                _cameraPos = new Vector2(
+                        Math.Clamp(desiredX, 0, maxCameraX),
+                        Math.Clamp(desiredY, 0, maxCameraY)
+                );
+        }
+
         public void SyncWindowTitle()
         {
                 var composition = InputSystem.CompositionText;
                 var title =
-                    _inputText.Length == 0 && composition.Length == 0
-                        ? "StarBreaker"
-                        : composition.Length > 0
-                            ? $"StarBreaker | {_inputText}[{composition}]"
-                            : $"StarBreaker | {_inputText}";
+                        _inputText.Length == 0 && composition.Length == 0
+                                ? "StarBreaker"
+                                : composition.Length > 0
+                                        ? $"StarBreaker | {_inputText}[{composition}]"
+                                        : $"StarBreaker | {_inputText}";
 
                 if (title != _lastTitle)
                 {
@@ -231,7 +410,7 @@ public sealed class StarBreakerGame : Game
         }
 
         public static bool IsInBox(int x, int y, int minX, int maxX, int minY, int maxY) =>
-            x >= minX && x <= maxX && y >= minY && y <= maxY;
+                x >= minX && x <= maxX && y >= minY && y <= maxY;
 
         public static Color GetDemoTileColor(int tileId, bool alt)
         {
@@ -250,13 +429,18 @@ public sealed class StarBreakerGame : Game
 
         public void DrawDemoTile(in Tile tile, Rectangle destination, SpriteBatch spriteBatch)
         {
+                if (_tileMap is not TileMap tileMap)
+                {
+                        return;
+                }
+
                 if (tile.Z > 0)
                 {
                         var cliffBounds = new Rectangle(
-                            destination.X,
-                            destination.Bottom,
-                            destination.Width,
-                            tile.Z * _tileMap.ElevationStep
+                                destination.X,
+                                destination.Bottom,
+                                destination.Width,
+                                tile.Z * tileMap.ElevationStep
                         );
                         spriteBatch.Draw(_pixel, cliffBounds, new Color(74, 82, 92));
                 }
@@ -267,28 +451,33 @@ public sealed class StarBreakerGame : Game
 
         public void DrawDemoEntity(Entity entity, SpriteBatch spriteBatch)
         {
-                int tileX = (int)((entity.Position.X + DemoEntitySize / 2f) / _tileMap.TileSize);
-                int tileY = (int)((entity.Position.Y + DemoEntitySize / 2f) / _tileMap.TileSize);
-                int elevationOffset = _tileMap.GetElevation(tileX, tileY) * _tileMap.ElevationStep;
+                if (_tileMap is not TileMap tileMap)
+                {
+                        return;
+                }
+
+                int tileX = (int)((entity.Position.X + DemoEntitySize / 2f) / tileMap.TileSize);
+                int tileY = (int)((entity.Position.Y + DemoEntitySize / 2f) / tileMap.TileSize);
+                int elevationOffset = tileMap.GetElevation(tileX, tileY) * tileMap.ElevationStep;
                 int screenX = (int)(entity.Position.X - _cameraPos.X);
                 int groundY = (int)(entity.Position.Y - _cameraPos.Y);
 
                 if (elevationOffset > 0)
                 {
                         var shadowBounds = new Rectangle(
-                            screenX + 4,
-                            groundY + DemoEntitySize - 6,
-                            DemoEntitySize - 8,
-                            6
+                                screenX + 4,
+                                groundY + DemoEntitySize - 6,
+                                DemoEntitySize - 8,
+                                6
                         );
                         spriteBatch.Draw(_pixel, shadowBounds, new Color(20, 24, 30, 160));
                 }
 
                 var bounds = new Rectangle(
-                    screenX,
-                    groundY - elevationOffset,
-                    DemoEntitySize,
-                    DemoEntitySize
+                        screenX,
+                        groundY - elevationOffset,
+                        DemoEntitySize,
+                        DemoEntitySize
                 );
                 spriteBatch.Draw(_pixel, bounds, Color.CornflowerBlue);
         }
@@ -297,34 +486,34 @@ public sealed class StarBreakerGame : Game
         {
                 var progress = 0;
                 return new UiView(
-                    UiControls.Panel(
-                        pixel,
-                        new Rectangle(16, 16, 264, 132),
-                        Color.DarkSlateGray,
                         UiControls.Panel(
-                            pixel,
-                            new Rectangle(8, 8, 248, 116),
-                            Color.DarkSlateBlue,
-                            UiControls.Button(
                                 pixel,
-                                new Rectangle(12, 12, 64, 32),
-                                Color.SteelBlue,
-                                () => progress = (progress + 1) % 5
-                            ),
-                            UiControls.ProgressBar(
-                                pixel,
-                                new Rectangle(88, 20, 148, 16),
-                                Color.MidnightBlue,
-                                Color.MediumSeaGreen,
-                                () => progress / 4f
-                            ),
-                            UiControls.InputField(
-                                pixel,
-                                new Rectangle(12, 60, 224, 36),
-                                onTextChanged
-                            )
+                                new Rectangle(16, 16, 264, 132),
+                                Color.DarkSlateGray,
+                                UiControls.Panel(
+                                        pixel,
+                                        new Rectangle(8, 8, 248, 116),
+                                        Color.DarkSlateBlue,
+                                        UiControls.Button(
+                                                pixel,
+                                                new Rectangle(12, 12, 64, 32),
+                                                Color.SteelBlue,
+                                                () => progress = (progress + 1) % 5
+                                        ),
+                                        UiControls.ProgressBar(
+                                                pixel,
+                                                new Rectangle(88, 20, 148, 16),
+                                                Color.MidnightBlue,
+                                                Color.MediumSeaGreen,
+                                                () => progress / 4f
+                                        ),
+                                        UiControls.InputField(
+                                                pixel,
+                                                new Rectangle(12, 60, 224, 36),
+                                                onTextChanged
+                                        )
+                                )
                         )
-                    )
                 );
         }
 }
