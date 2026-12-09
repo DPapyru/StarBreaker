@@ -1,5 +1,6 @@
 #nullable enable
 
+using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using StarBreaker.Entities;
@@ -194,58 +195,90 @@ public sealed class EntityComponentsTests
         }
 
         /// <summary>
-        /// 验证阵营过滤、HitId 去重、无敌时间窗口、治疗、致死判定以及命中记录环覆盖。
+        /// 验证直接扣血旁路、结算扣血门禁、零伤害命中记录、无敌帧、治疗重置与命中记录环覆盖。
         /// </summary>
         [Fact]
-        public void Health_DeduplicatesHitsEnforcesTeamsAndInvulnerability()
+        public void Health_DifferentiatesDirectDeductFromCalculatedDamageAndTracksHitRing()
         {
-                var health = new HealthComponent(maxHealth: 100, team: 2, defaultInvulnerabilityDuration: 0f);
+                Assert.Throws<ArgumentOutOfRangeException>(() => new HealthComponent(0));
+                Assert.Throws<ArgumentOutOfRangeException>(() => new HealthComponent(-5));
+                Assert.Throws<ArgumentOutOfRangeException>(() => new HealthComponent(10, -0.1f));
 
-                DamageResult friendly = health.TryApplyDamage(new DamagePacket(25, SourceTeam: 2, HitId: 10));
-                Assert.False(friendly.Applied);
+                var health = new HealthComponent(maxHealth: 100, defaultInvulnerabilityDuration: 0.25f);
+                Assert.Throws<ArgumentOutOfRangeException>(() => health.DeductHealth(-1));
+                Assert.Throws<ArgumentOutOfRangeException>(() => health.ApplyCalculatedDamage(-1));
+                Assert.Throws<ArgumentOutOfRangeException>(() => health.ApplyCalculatedDamage(1, invulnerabilityDuration: -0.1f));
+
+                Assert.True(health.CanAcceptHit(10));
+                Assert.Equal(0, health.ApplyCalculatedDamage(0, hitId: 10, invulnerabilityDuration: 0.5f));
                 Assert.Equal(100, health.CurrentHealth);
+                Assert.True(health.HasRecordedHit(10));
+                Assert.False(health.CanAcceptHit(10));
+                Assert.False(health.IsInvulnerable);
 
-                DamageResult firstHit = health.TryApplyDamage(new DamagePacket(30, SourceTeam: 1, HitId: 11, Knockback: new Vector2(5f, 0f)));
-                Assert.True(firstHit.Applied);
+                Assert.True(health.CanAcceptHit(11));
+                Assert.Equal(30, health.ApplyCalculatedDamage(30, hitId: 11));
                 Assert.Equal(70, health.CurrentHealth);
-                Assert.Equal(new Vector2(5f, 0f), firstHit.Knockback);
-
-                DamageResult duplicateHit = health.TryApplyDamage(new DamagePacket(30, SourceTeam: 1, HitId: 11));
-                Assert.False(duplicateHit.Applied);
-                Assert.Equal(70, health.CurrentHealth);
-
-                DamageResult invulnTrigger = health.TryApplyDamage(new DamagePacket(20, SourceTeam: 1, HitId: 12, InvulnerabilityDuration: 0.5f));
-                Assert.True(invulnTrigger.Applied);
-                Assert.Equal(50, health.CurrentHealth);
                 Assert.True(health.IsInvulnerable);
+                Assert.Equal(0.25f, health.InvulnerabilityRemaining);
+                Assert.False(health.CanAcceptHit(12));
+                Assert.Equal(0, health.ApplyCalculatedDamage(20, hitId: 12));
+                Assert.False(health.HasRecordedHit(12));
 
-                DamageResult blockedByInvuln = health.TryApplyDamage(new DamagePacket(20, SourceTeam: 1, HitId: 13));
-                Assert.False(blockedByInvuln.Applied);
+                Assert.Equal(15, health.DeductHealth(15));
+                Assert.Equal(55, health.CurrentHealth);
+                Assert.Equal(0, health.DeductHealth(0));
 
+                health.Tick(0.3f);
+                Assert.False(health.IsInvulnerable);
+                Assert.False(health.CanAcceptHit(11));
+                Assert.Equal(0, health.ApplyCalculatedDamage(10, hitId: 11));
+                Assert.True(health.CanAcceptHit(12));
+
+                Assert.Equal(10, health.ApplyCalculatedDamage(10, hitId: 12, invulnerabilityDuration: 0.6f));
+                Assert.Equal(0.6f, health.InvulnerabilityRemaining);
                 health.Tick(0.6f);
                 Assert.False(health.IsInvulnerable);
 
-                Assert.Equal(15, health.Heal(15));
-                Assert.Equal(65, health.CurrentHealth);
+                Assert.Equal(5, health.DeductHealth(5));
+                Assert.Equal(40, health.CurrentHealth);
+                Assert.False(health.IsInvulnerable);
 
-                DamageResult lethal = health.TryApplyDamage(new DamagePacket(100, SourceTeam: 1, HitId: 14));
-                Assert.True(lethal.Applied);
-                Assert.True(lethal.Fatal);
-                Assert.Equal(65, lethal.AppliedAmount);
+                Assert.Equal(15, health.Heal(15));
+                Assert.Equal(55, health.CurrentHealth);
+                Assert.Equal(45, health.Heal(100));
+                Assert.Equal(100, health.CurrentHealth);
+
+                Assert.Equal(100, health.ApplyCalculatedDamage(150, hitId: 14));
+                Assert.Equal(0, health.CurrentHealth);
                 Assert.False(health.IsAlive);
+                Assert.False(health.CanAcceptHit(15));
+                Assert.Equal(0, health.ApplyCalculatedDamage(10, hitId: 15));
+                Assert.Equal(0, health.DeductHealth(10));
                 Assert.Equal(0, health.Heal(10));
 
-                health.ResetHealth();
+                health.ResetHealth(newMaxHealth: 120);
                 Assert.True(health.IsAlive);
-                Assert.Equal(100, health.CurrentHealth);
-                Assert.True(health.TryApplyDamage(new DamagePacket(10, SourceTeam: 1, HitId: 11)).Applied);
+                Assert.Equal(120, health.MaxHealth);
+                Assert.Equal(120, health.CurrentHealth);
+                Assert.False(health.IsInvulnerable);
+                Assert.False(health.HasRecordedHit(11));
+                Assert.False(health.HasRecordedHit(0));
 
+                var ringHealth = new HealthComponent(maxHealth: 200);
+                Assert.Equal(1, ringHealth.ApplyCalculatedDamage(1, hitId: 11));
                 for (int i = 0; i < HealthComponent.MaxTrackedHits; ++i)
                 {
-                        Assert.True(health.TryApplyDamage(new DamagePacket(1, SourceTeam: 1, HitId: 100 + i)).Applied);
+                        Assert.Equal(1, ringHealth.ApplyCalculatedDamage(1, hitId: 100 + i));
                 }
 
-                Assert.False(health.TryApplyDamage(new DamagePacket(1, SourceTeam: 1, HitId: 100 + HealthComponent.MaxTrackedHits - 1)).Applied);
-                Assert.True(health.TryApplyDamage(new DamagePacket(1, SourceTeam: 1, HitId: 11)).Applied);
+                Assert.False(ringHealth.CanAcceptHit(100 + HealthComponent.MaxTrackedHits - 1));
+                Assert.Equal(0, ringHealth.ApplyCalculatedDamage(1, hitId: 100 + HealthComponent.MaxTrackedHits - 1));
+                Assert.True(ringHealth.CanAcceptHit(11));
+                Assert.Equal(1, ringHealth.ApplyCalculatedDamage(1, hitId: 11));
+
+                int remaining = ringHealth.CurrentHealth;
+                Assert.Equal(remaining, ringHealth.DeductHealth(remaining + 50));
+                Assert.False(ringHealth.IsAlive);
         }
 }

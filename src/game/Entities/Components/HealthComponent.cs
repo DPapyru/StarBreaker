@@ -1,24 +1,8 @@
 #nullable enable
 
 using System;
-using Microsoft.Xna.Framework;
 
 namespace StarBreaker.Entities.Components;
-
-public readonly record struct DamagePacket(
-        int Amount,
-        int SourceTeam = 0,
-        long HitId = 0,
-        Vector2 Knockback = default,
-        float InvulnerabilityDuration = 0f
-);
-
-public readonly record struct DamageResult(
-        bool Applied,
-        int AppliedAmount,
-        bool Fatal,
-        Vector2 Knockback
-);
 
 public sealed class HealthComponent
 {
@@ -28,25 +12,19 @@ public sealed class HealthComponent
         public int _hitWriteIndex;
         public int MaxHealth;
         public int CurrentHealth;
-        public int Team;
         public float InvulnerabilityRemaining;
         public float DefaultInvulnerabilityDuration;
 
         public bool IsAlive => CurrentHealth > 0;
         public bool IsInvulnerable => InvulnerabilityRemaining > 0f;
 
-        public HealthComponent(
-                int maxHealth,
-                int team = 0,
-                float defaultInvulnerabilityDuration = 0f
-        )
+        public HealthComponent(int maxHealth, float defaultInvulnerabilityDuration = 0f)
         {
                 ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxHealth);
                 ArgumentOutOfRangeException.ThrowIfNegative(defaultInvulnerabilityDuration);
 
                 MaxHealth = maxHealth;
                 CurrentHealth = maxHealth;
-                Team = team;
                 DefaultInvulnerabilityDuration = defaultInvulnerabilityDuration;
         }
 
@@ -61,14 +39,9 @@ public sealed class HealthComponent
                 InvulnerabilityRemaining = MathF.Max(0f, InvulnerabilityRemaining - dt);
         }
 
-        public bool CanTakeDamage(int sourceTeam, long hitId = 0)
+        public bool CanAcceptHit(long hitId = 0)
         {
                 if (!IsAlive || IsInvulnerable)
-                {
-                        return false;
-                }
-
-                if (Team != 0 && sourceTeam == Team)
                 {
                         return false;
                 }
@@ -81,32 +54,53 @@ public sealed class HealthComponent
                 return true;
         }
 
-        public DamageResult TryApplyDamage(in DamagePacket packet)
+        public int DeductHealth(int amount)
         {
-                ArgumentOutOfRangeException.ThrowIfNegative(packet.Amount);
-                ArgumentOutOfRangeException.ThrowIfNegative(packet.InvulnerabilityDuration);
-
-                if (packet.Amount == 0 || !CanTakeDamage(packet.SourceTeam, packet.HitId))
+                ArgumentOutOfRangeException.ThrowIfNegative(amount);
+                if (!IsAlive || amount == 0)
                 {
-                        return default;
+                        return 0;
                 }
 
-                int applied = Math.Min(CurrentHealth, packet.Amount);
+                int deducted = Math.Min(CurrentHealth, amount);
+                CurrentHealth -= deducted;
+                return deducted;
+        }
+
+        public int ApplyCalculatedDamage(int amount, long hitId = 0, float invulnerabilityDuration = 0f)
+        {
+                ArgumentOutOfRangeException.ThrowIfNegative(amount);
+                ArgumentOutOfRangeException.ThrowIfNegative(invulnerabilityDuration);
+
+                if (!CanAcceptHit(hitId))
+                {
+                        return 0;
+                }
+
+                int applied = Math.Min(CurrentHealth, amount);
                 CurrentHealth -= applied;
-                if (packet.HitId > 0)
+                if (hitId > 0)
                 {
-                        RecordHit(packet.HitId);
+                        RecordHit(hitId);
                 }
 
-                float invuln = packet.InvulnerabilityDuration > 0f
-                        ? packet.InvulnerabilityDuration
+                if (applied > 0)
+                {
+                        ApplyInvulnerability(invulnerabilityDuration);
+                }
+
+                return applied;
+        }
+
+        public void ApplyInvulnerability(float invulnerabilityDuration)
+        {
+                float invuln = invulnerabilityDuration > 0f
+                        ? invulnerabilityDuration
                         : DefaultInvulnerabilityDuration;
                 if (invuln > 0f)
                 {
                         InvulnerabilityRemaining = MathF.Max(InvulnerabilityRemaining, invuln);
                 }
-
-                return new DamageResult(true, applied, CurrentHealth == 0, packet.Knockback);
         }
 
         public int Heal(int amount)
@@ -143,6 +137,11 @@ public sealed class HealthComponent
 
         public bool HasRecordedHit(long hitId)
         {
+                if (hitId <= 0)
+                {
+                        return false;
+                }
+
                 for (int i = 0; i < _recentHitIds.Length; ++i)
                 {
                         if (_recentHitIds[i] == hitId)
@@ -156,6 +155,11 @@ public sealed class HealthComponent
 
         public void RecordHit(long hitId)
         {
+                if (hitId <= 0)
+                {
+                        return;
+                }
+
                 _recentHitIds[_hitWriteIndex] = hitId;
                 _hitWriteIndex = (_hitWriteIndex + 1) % _recentHitIds.Length;
         }

@@ -61,3 +61,11 @@ public readonly record struct DamageCalculationResult(
         bool IsBlocked = false,
         bool CausesStagger = false
 );
+
+public readonly record struct DamageApplyResult(
+        bool HitAccepted,
+        int AppliedAmount,
+        bool Fatal,
+        Vector2 Knockback,
+        DamageCalculationResult Calculation
+);
