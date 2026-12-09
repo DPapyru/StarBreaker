@@ -152,6 +152,48 @@ public sealed class EntityComponentsTests
         }
 
         /// <summary>
+        /// 验证碰撞体在任意一方为 Trigger 时不会计算分离推挤向量，同时保留重叠查询能力。
+        /// </summary>
+        [Fact]
+        public void Collider_TryGetSeparation_IgnoresTriggersWhilePreservingOverlaps()
+        {
+                EntitySystem.RegisterBlueprint("box");
+                Entity solidA = EntitySystem.Spawn("box", new Vector2(10f, 10f));
+                Entity solidB = EntitySystem.Spawn("box", new Vector2(22f, 14f));
+                Entity trigger = EntitySystem.Spawn("box", new Vector2(14f, 12f));
+                Entity triggerOther = EntitySystem.Spawn("box", new Vector2(16f, 12f));
+
+                var solidColA = solidA.AddComponent(new ColliderComponent(new Vector2(16f, 16f)));
+                solidB.AddComponent(new ColliderComponent(new Vector2(16f, 16f)));
+                var triggerCol = trigger.AddComponent(new ColliderComponent(new Vector2(16f, 16f), isTrigger: true));
+                triggerOther.AddComponent(new ColliderComponent(new Vector2(16f, 16f), isTrigger: true));
+
+                Assert.True(solidColA.TryGetSeparation(solidA, solidB, out Vector2 solidSeparation));
+                Assert.Equal(new Vector2(-4f, 0f), solidSeparation);
+
+                Assert.True(solidColA.Overlaps(solidA, trigger));
+                Assert.True(triggerCol.Overlaps(trigger, solidA));
+                Assert.True(triggerCol.Overlaps(trigger, triggerOther));
+
+                var overlaps = new List<Entity>();
+                Assert.Equal(3, solidColA.CollectOverlaps(solidA, overlaps));
+                Assert.Contains(trigger, overlaps);
+
+                Assert.Equal(3, triggerCol.CollectOverlaps(trigger, overlaps));
+                Assert.Contains(solidA, overlaps);
+                Assert.Same(solidA, triggerCol.FindFirstOverlap(trigger));
+
+                Assert.False(solidColA.TryGetSeparation(solidA, trigger, out Vector2 otherTriggerSep));
+                Assert.Equal(Vector2.Zero, otherTriggerSep);
+
+                Assert.False(triggerCol.TryGetSeparation(trigger, solidA, out Vector2 selfTriggerSep));
+                Assert.Equal(Vector2.Zero, selfTriggerSep);
+
+                Assert.False(triggerCol.TryGetSeparation(trigger, triggerOther, out Vector2 bothTriggersSep));
+                Assert.Equal(Vector2.Zero, bothTriggersSep);
+        }
+
+        /// <summary>
         /// 验证阵营过滤、HitId 去重、无敌时间窗口、治疗、致死判定以及命中记录环覆盖。
         /// </summary>
         [Fact]
