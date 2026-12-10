@@ -6,6 +6,7 @@ using System.Text;
 using Microsoft.Xna.Framework.Audio;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Media;
+using StarBreaker.UI;
 
 namespace StarBreaker.Assets;
 
@@ -48,6 +49,7 @@ public static partial class AssetManager
                 RegisterLoader<Effect>(LoadEffect);
                 RegisterLoader<SoundEffect>(LoadSoundEffect);
                 RegisterLoader<Song>(LoadSong);
+                RegisterLoader<SystemFontRenderer>(SystemFontRenderer.LoadFromAssetContext);
                 RegisterLoader<byte[]>(LoadBytes);
                 RegisterLoader<string>(LoadText);
         }

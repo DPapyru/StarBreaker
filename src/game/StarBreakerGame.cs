@@ -1,9 +1,11 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
+using StarBreaker.Assets;
 using StarBreaker.Entities;
 using StarBreaker.Entities.Components;
 using StarBreaker.Input;
@@ -20,9 +22,13 @@ public sealed class StarBreakerGame : Game
         public const float DemoEntitySpeed = 240f;
         public const int DemoTileSize = 16;
         public const int DemoElevationStep = 12;
+        public const string GlobalPixelAssetKey = "ui/pixel";
+        public const string GlobalFontAssetKey = "ui/font";
 
         public GraphicsDeviceManager _graphics;
         public SpriteBatch _spriteBatch = null!;
+        public Asset<Texture2D>? _pixelAsset;
+        public Asset<SystemFontRenderer>? _fontAsset;
         public Texture2D _pixel = null!;
         public SystemFontRenderer? _fontRenderer;
         public GameSettings _settings = null!;
@@ -54,10 +60,25 @@ public sealed class StarBreakerGame : Game
 
         protected override void LoadContent()
         {
+                AssetManager.Initialize(GraphicsDevice);
                 _spriteBatch = new SpriteBatch(GraphicsDevice);
-                _pixel = new Texture2D(GraphicsDevice, 1, 1);
-                _pixel.SetData(new[] { Color.White });
-                _fontRenderer = SystemFontRenderer.Create(GraphicsDevice);
+                var pixel = new Texture2D(GraphicsDevice, 1, 1);
+                pixel.SetData(new[] { Color.White });
+                _pixelAsset = AssetManager.Register(
+                        GlobalPixelAssetKey,
+                        pixel,
+                        AssetScopes.Global,
+                        ownsLifetime: true
+                );
+                _pixel = _pixelAsset.Value;
+                SystemFontRenderer fontRenderer = SystemFontRenderer.Create(GraphicsDevice);
+                _fontAsset = AssetManager.Register(
+                        GlobalFontAssetKey,
+                        fontRenderer,
+                        AssetScopes.Global,
+                        ownsLifetime: true
+                );
+                _fontRenderer = _fontAsset.Value;
                 InputSystem.Initialize();
                 _settings = new GameSettings();
                 _stateManager = new GameStateManager(OnEnterInGame, OnExitInGame, Exit);
@@ -76,9 +97,10 @@ public sealed class StarBreakerGame : Game
         {
                 InputSystem.Shutdown();
                 OnExitInGame();
-                _fontRenderer?.Dispose();
+                AssetManager.Shutdown();
+                _fontAsset = null;
                 _fontRenderer = null;
-                _pixel?.Dispose();
+                _pixelAsset = null;
                 _pixel = null!;
                 _spriteBatch?.Dispose();
                 _spriteBatch = null!;
@@ -149,12 +171,24 @@ public sealed class StarBreakerGame : Game
 
         public void StartGameLoading()
         {
-                _stateManager.StartLoading(
+                _stateManager.StartLoading(BuildGameLoadingTasks());
+        }
+
+        public List<LoadingTask> BuildGameLoadingTasks()
+        {
+                var tasks = new List<LoadingTask>
+                {
+                        AssetManager.CreateUnloadScopeTask(
+                                AssetScopes.InGame,
+                                "Clearing InGame Assets"
+                        ),
                         new LoadingTask("Allocating TileMap", AllocateDemoTileMap),
                         new LoadingTask("Generating World", PopulateDemoWorld),
                         new LoadingTask("Spawning Entities & UI", InitializeDemoGameplay),
-                        new LoadingTask("Finalizing Assets", FinalizeDemoLoading)
-                );
+                };
+                tasks.AddRange(AssetManager.CreateLoadingTasks("Loading InGame Assets"));
+                tasks.Add(new LoadingTask("Finalizing Loading", FinalizeDemoLoading));
+                return tasks;
         }
 
         public void AllocateDemoTileMap()
@@ -188,7 +222,6 @@ public sealed class StarBreakerGame : Game
 
         public static void FinalizeDemoLoading()
         {
-                // TODO(#24): 接入资产管理类加载与释放游戏资产
                 TileMap.ReleaseGcForLoading();
         }
 
@@ -228,6 +261,7 @@ public sealed class StarBreakerGame : Game
                 _tileMap = null;
                 _drawDemoTile = null;
                 _ui = null;
+                AssetManager.UnloadScope(AssetScopes.InGame);
                 _inputText = string.Empty;
                 _cameraPos = Vector2.Zero;
                 InputSystem.EndTextInput();
