@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.IO;
 using FontStashSharp;
 using Microsoft.Xna.Framework;
+using StarBreaker.Assets;
 using StarBreaker.UI;
 using Xunit;
 
@@ -14,8 +15,24 @@ namespace StarBreaker.Tests.Unit;
 /// <summary>
 /// 验证 SystemFontRenderer 字体路径探测与无头安全降级行为的单元测试。
 /// </summary>
-public sealed class SystemFontRendererTests
+[Collection("StaticSystems")]
+public sealed class SystemFontRendererTests : IDisposable
 {
+        /// <summary>
+        /// 在每个测试执行前重置 AssetManager 静态状态，避免根目录配置相互干扰。
+        /// </summary>
+        public SystemFontRendererTests()
+        {
+                AssetManager.Reset();
+        }
+
+        /// <summary>
+        /// 在每个测试执行后重置 AssetManager 静态状态。
+        /// </summary>
+        public void Dispose()
+        {
+                AssetManager.Reset();
+        }
         /// <summary>
         /// 验证本地 assets 字体覆盖路径优先级高于额外候选与系统字体路径。
         /// </summary>
@@ -328,6 +345,132 @@ public sealed class SystemFontRendererTests
                 {
                         Assert.True(SystemFontRenderer.HasAllGlyphs(font, "设置(Settings)"));
                         Assert.True(SystemFontRenderer.HasAllGlyphs(font, "重置默认(Reset)"));
+                }
+        }
+
+        /// <summary>
+        /// 验证 AssetManager 在 Reset 与 Initialize 后自动注册 SystemFontRenderer 内置加载器。
+        /// </summary>
+        [Fact]
+        public void AssetManager_RegistersSystemFontRendererLoaderAutomatically()
+        {
+                Assert.True(AssetManager.HasLoader<SystemFontRenderer>());
+
+                AssetManager.Initialize(graphicsDevice: null, rootDirectory: null);
+                Assert.True(AssetManager.HasLoader<SystemFontRenderer>());
+
+                AssetManager.Reset();
+                Assert.True(AssetManager.HasLoader<SystemFontRenderer>());
+        }
+
+        /// <summary>
+        /// 验证未显式提供 baseDir 时，ResolveFontPath 优先探测 AssetManager.RootDirectory 下的 fonts 子目录与根目录字体。
+        /// </summary>
+        [Fact]
+        public void ResolveFontPath_WhenBaseDirIsNull_PrioritizesAssetManagerRootDirectory()
+        {
+                string tempAssetsRoot = Path.Combine(
+                        Path.GetTempPath(),
+                        $"sb-font-asset-root-{Guid.NewGuid():N}"
+                );
+                string fontsDir = Path.Combine(tempAssetsRoot, "fonts");
+                string nestedFont = Path.Combine(fontsDir, "custom-root.ttf");
+                string rootFont = Path.Combine(tempAssetsRoot, "root-fallback.otf");
+
+                try
+                {
+                        Directory.CreateDirectory(fontsDir);
+                        File.WriteAllBytes(nestedFont, [0x00, 0x01]);
+                        File.WriteAllBytes(rootFont, [0x00, 0x01]);
+
+                        AssetManager.Initialize(graphicsDevice: null, rootDirectory: tempAssetsRoot);
+
+                        string? resolvedFirst = SystemFontRenderer.ResolveFontPath();
+                        Assert.Equal(Path.GetFullPath(nestedFont), resolvedFirst);
+
+                        File.Delete(nestedFont);
+
+                        string? resolvedSecond = SystemFontRenderer.ResolveFontPath();
+                        Assert.Equal(Path.GetFullPath(rootFont), resolvedSecond);
+                }
+                finally
+                {
+                        if (Directory.Exists(tempAssetsRoot))
+                        {
+                                Directory.Delete(tempAssetsRoot, recursive: true);
+                        }
+                }
+        }
+
+        /// <summary>
+        /// 验证通过 AssetManager 显式加载字体在无 GraphicsDevice 或文件缺失时严格失败并标记 Failed，且根目录扩展名解析符合约定。
+        /// </summary>
+        [Fact]
+        public void AssetManagerLoadAndStrictPathResolution_FailStrictlyAndValidateInputs()
+        {
+                string tempAssetsRoot = Path.Combine(
+                        Path.GetTempPath(),
+                        $"sb-font-strict-{Guid.NewGuid():N}"
+                );
+                string fontsDir = Path.Combine(tempAssetsRoot, "fonts");
+                string existingFont = Path.Combine(fontsDir, "ui-main.ttf");
+
+                try
+                {
+                        Directory.CreateDirectory(fontsDir);
+                        File.WriteAllBytes(existingFont, [0x00, 0x01, 0x02, 0x03]);
+                        AssetManager.Initialize(graphicsDevice: null, rootDirectory: tempAssetsRoot);
+
+                        Assert.Throws<ArgumentNullException>(
+                                () => SystemFontRenderer.LoadFromAssetContext(null!)
+                        );
+                        Assert.Throws<InvalidOperationException>(
+                                () => SystemFontRenderer.CreateStrictFromFile(null!, existingFont)
+                        );
+                        Assert.Throws<InvalidOperationException>(
+                                () => SystemFontRenderer.CreateStrictFromFile(null!, "/nonexistent/font.ttf")
+                        );
+
+                        Assert.Throws<InvalidOperationException>(
+                                () => AssetManager.Load<SystemFontRenderer>("fonts/missing")
+                        );
+                        Assert.True(
+                                AssetManager._entries.TryGetValue(
+                                        "fonts/missing",
+                                        out AssetEntry? failedEntry
+                                )
+                        );
+                        Assert.True(failedEntry!.IsFailed);
+                        Assert.False(failedEntry.IsLoaded);
+                        Assert.IsType<InvalidOperationException>(failedEntry.LoadError);
+
+                        AssetLoadContext existingContext = AssetManager.CreateLoadContext(
+                                "fonts/ui-main",
+                                AssetScopes.Global
+                        );
+                        Assert.Equal(
+                                Path.GetFullPath(existingFont),
+                                existingContext.ResolveFilePath(SystemFontRenderer.LocalFontExtensions)
+                        );
+
+                        AssetLoadContext missingContext = AssetManager.CreateLoadContext(
+                                "fonts/missing",
+                                AssetScopes.Global
+                        );
+                        Assert.Throws<FileNotFoundException>(
+                                () => missingContext.ResolveFilePath(SystemFontRenderer.LocalFontExtensions)
+                        );
+
+                        Assert.Throws<ArgumentException>(
+                                () => AssetManager.Load<SystemFontRenderer>("../outside")
+                        );
+                }
+                finally
+                {
+                        if (Directory.Exists(tempAssetsRoot))
+                        {
+                                Directory.Delete(tempAssetsRoot, recursive: true);
+                        }
                 }
         }
 

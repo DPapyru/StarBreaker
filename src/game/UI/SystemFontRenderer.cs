@@ -9,10 +9,10 @@ using FontStashSharp;
 using FontStashSharp.Interfaces;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using StarBreaker.Assets;
 
 namespace StarBreaker.UI;
 
-// TODO(#24): 迁移至资产管理类统一加载与释放字体资源
 public sealed class SystemFontRenderer : IDisposable
 {
         public const float DefaultFontSize = 18f;
@@ -106,6 +106,56 @@ public sealed class SystemFontRenderer : IDisposable
 
                 List<LoadedFontEntry> entries = SelectStartupFonts();
                 return TryCreateFromEntries(graphicsDevice, entries) ?? new SystemFontRenderer();
+        }
+
+        public static SystemFontRenderer CreateStrictFromFile(
+                GraphicsDevice graphicsDevice,
+                string path
+        )
+        {
+                if (graphicsDevice is null || graphicsDevice.IsDisposed)
+                {
+                        throw new InvalidOperationException(
+                                "SystemFontRenderer requires a valid, non-disposed GraphicsDevice."
+                        );
+                }
+
+                if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+                {
+                        throw new FileNotFoundException(
+                                $"Font file was not found: '{path}'.",
+                                path
+                        );
+                }
+
+                byte[]? fontBytes = TryReadLoadableFontBytes(path);
+                if (fontBytes is null || fontBytes.Length == 0)
+                {
+                        throw new InvalidDataException(
+                                $"Font file '{path}' could not be read or is empty."
+                        );
+                }
+
+                SystemFontRenderer? renderer = TryCreateFromEntries(
+                        graphicsDevice,
+                        [new LoadedFontEntry(path, fontBytes, false, false)]
+                );
+                if (renderer is null)
+                {
+                        throw new InvalidDataException(
+                                $"Font file '{path}' is not a valid TrueType/OpenType font."
+                        );
+                }
+
+                return renderer;
+        }
+
+        public static SystemFontRenderer LoadFromAssetContext(AssetLoadContext context)
+        {
+                ArgumentNullException.ThrowIfNull(context);
+                GraphicsDevice graphicsDevice = context.RequireGraphicsDevice();
+                string filePath = context.ResolveFilePath(LocalFontExtensions);
+                return CreateStrictFromFile(graphicsDevice, filePath);
         }
 
         public static SystemFontRenderer TryCreateFromOverride(
@@ -589,19 +639,45 @@ public sealed class SystemFontRenderer : IDisposable
 
         public static IEnumerable<string> EnumerateLocalOverrideCandidates(string? baseDir)
         {
-                foreach (string root in GetSearchBaseDirs(baseDir))
+                foreach (string assetsDir in GetSearchAssetsDirs(baseDir))
                 {
-                        string assetsDir = Path.Combine(root, "assets");
-                        string fontsDir = Path.Combine(assetsDir, "fonts");
-                        foreach (string path in EnumerateDirectoryFonts(fontsDir))
+                        foreach (string path in EnumerateAssetsDirectoryFonts(assetsDir))
                         {
                                 yield return path;
                         }
+                }
+        }
 
-                        foreach (string path in EnumerateDirectoryFonts(assetsDir))
-                        {
-                                yield return path;
-                        }
+        public static IEnumerable<string> GetSearchAssetsDirs(string? baseDir)
+        {
+                if (!string.IsNullOrWhiteSpace(baseDir))
+                {
+                        yield return Path.Combine(baseDir, "assets");
+                        yield break;
+                }
+
+                if (!string.IsNullOrWhiteSpace(AssetManager.RootDirectory))
+                {
+                        yield return AssetManager.RootDirectory;
+                }
+
+                foreach (string root in GetSearchBaseDirs(null))
+                {
+                        yield return Path.Combine(root, "assets");
+                }
+        }
+
+        public static IEnumerable<string> EnumerateAssetsDirectoryFonts(string assetsDir)
+        {
+                string fontsDir = Path.Combine(assetsDir, "fonts");
+                foreach (string path in EnumerateDirectoryFonts(fontsDir))
+                {
+                        yield return path;
+                }
+
+                foreach (string path in EnumerateDirectoryFonts(assetsDir))
+                {
+                        yield return path;
                 }
         }
 

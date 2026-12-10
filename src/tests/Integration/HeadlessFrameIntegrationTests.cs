@@ -1,12 +1,15 @@
 #nullable enable
 
+using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
+using StarBreaker.Assets;
 using StarBreaker.Combat;
 using StarBreaker.Entities;
 using StarBreaker.Entities.Components;
 using StarBreaker.Input;
+using StarBreaker.States;
 using StarBreaker.Tiles;
 using StarBreaker.UI;
 using Xunit;
@@ -17,10 +20,43 @@ namespace StarBreaker.Tests.Integration;
 /// 验证 UI、输入、TileMap、实体与组件在无头帧循环中协同工作的集成测试。
 /// </summary>
 [Collection("StaticSystems")]
-public sealed class HeadlessFrameIntegrationTests
+public sealed class HeadlessFrameIntegrationTests : IDisposable
 {
         /// <summary>
-        /// 在每个集成测试执行前重置静态输入、实体系统与阵营系统状态。
+        /// 用于在无头集成测试中追踪资产加载与释放次数的受管资源对象。
+        /// </summary>
+        public sealed class LifecycleTrackedAsset : IDisposable
+        {
+                /// <summary>
+                /// 资产对应的规范 Key 或标识名。
+                /// </summary>
+                public string Name { get; }
+
+                /// <summary>
+                /// 记录 Dispose 被调用的次数。
+                /// </summary>
+                public int DisposeCount { get; private set; }
+
+                /// <summary>
+                /// 创建一个可追踪释放次数的生命周期测试资产实例。
+                /// </summary>
+                /// <param name="name">资产标识名称。</param>
+                public LifecycleTrackedAsset(string name)
+                {
+                        Name = name;
+                }
+
+                /// <summary>
+                /// 递增释放计数。
+                /// </summary>
+                public void Dispose()
+                {
+                        DisposeCount++;
+                }
+        }
+
+        /// <summary>
+        /// 在每个集成测试执行前重置静态输入、实体、阵营与资产管理系统状态。
         /// </summary>
         public HeadlessFrameIntegrationTests()
         {
@@ -28,6 +64,15 @@ public sealed class HeadlessFrameIntegrationTests
                 InputSystem.Reset();
                 EntitySystem.Initialize(8, clearBlueprints: true);
                 FactionSystem.Reset();
+                AssetManager.Reset();
+        }
+
+        /// <summary>
+        /// 在每个集成测试执行后重置静态资产管理系统状态。
+        /// </summary>
+        public void Dispose()
+        {
+                AssetManager.Reset();
         }
 
         /// <summary>
@@ -383,5 +428,159 @@ public sealed class HeadlessFrameIntegrationTests
                 Assert.False(EntitySystem.IsAlive(targetHandle));
                 Assert.True(EntitySystem.IsAlive(bystanderHandle));
                 Assert.True(EntitySystem.IsAlive(propHandle));
+        }
+
+        /// <summary>
+        /// 验证 Global 与 InGame 资产随 GameStateManager 分帧加载、退出局内作用域释放、重进局内重载以及最终 Shutdown 释放的完整闭环。
+        /// </summary>
+        [Fact]
+        public void AssetLifecycle_LoadingEnterExitReloadAndShutdownClosedLoop()
+        {
+                AssetManager.RegisterLoader<LifecycleTrackedAsset>(
+                        context => new LifecycleTrackedAsset(context.Key)
+                );
+
+                var globalFontPayload = new LifecycleTrackedAsset(StarBreakerGame.GlobalFontAssetKey);
+                Asset<LifecycleTrackedAsset> globalFontHandle = AssetManager.Register(
+                        StarBreakerGame.GlobalFontAssetKey,
+                        globalFontPayload,
+                        AssetScopes.Global,
+                        ownsLifetime: true
+                );
+                Assert.True(globalFontHandle.IsLoaded);
+                Assert.Equal(0, globalFontPayload.DisposeCount);
+
+                EntityHandle spawnedHeroHandle = default;
+                var stateManager = new GameStateManager(
+                        onExitInGame: () =>
+                        {
+                                EntitySystem.DespawnAll();
+                                EntitySystem.UnregisterBlueprint("hero");
+                                AssetManager.UnloadScope(AssetScopes.InGame);
+                        }
+                );
+
+                Asset<LifecycleTrackedAsset> firstMapHandle = AssetManager.Request<LifecycleTrackedAsset>(
+                        "ingame/map",
+                        AssetScopes.InGame
+                );
+                Asset<LifecycleTrackedAsset> firstBgmHandle = AssetManager.Request<LifecycleTrackedAsset>(
+                        "ingame/bgm",
+                        AssetScopes.InGame
+                );
+                Assert.True(firstMapHandle.IsPendingLoad);
+                Assert.True(firstBgmHandle.IsPendingLoad);
+                Assert.Equal(2, AssetManager.PendingLoadCount);
+
+                EntitySystem.RegisterBlueprint("hero");
+                var firstTasks = new List<LoadingTask>(AssetManager.CreateLoadingTasks("Loading InGame Assets"))
+                {
+                        new LoadingTask(
+                                "Spawning Hero",
+                                () => spawnedHeroHandle = EntitySystem.Spawn("hero", new Vector2(10f, 20f)).Handle
+                        ),
+                };
+
+                Assert.True(stateManager.StartLoading(firstTasks));
+                Assert.Equal(GameScreenState.Loading, stateManager.CurrentState);
+                Assert.Equal(0f, stateManager.LoadingProgress);
+
+                stateManager.UpdateLoading();
+                Assert.Equal(GameScreenState.Loading, stateManager.CurrentState);
+                Assert.Equal(1f / 3f, stateManager.LoadingProgress, precision: 5);
+                Assert.True(firstMapHandle.IsLoaded);
+                Assert.True(firstBgmHandle.IsPendingLoad);
+
+                stateManager.UpdateLoading();
+                Assert.Equal(GameScreenState.Loading, stateManager.CurrentState);
+                Assert.Equal(2f / 3f, stateManager.LoadingProgress, precision: 5);
+                Assert.True(firstBgmHandle.IsLoaded);
+
+                stateManager.UpdateLoading();
+                Assert.Equal(GameScreenState.InGame, stateManager.CurrentState);
+                Assert.Equal(1f, stateManager.LoadingProgress);
+                Assert.True(EntitySystem.IsAlive(spawnedHeroHandle));
+                Assert.Equal(1, EntitySystem.ActiveCount);
+                Assert.Equal(0, AssetManager.PendingLoadCount);
+
+                LifecycleTrackedAsset firstMapPayload = firstMapHandle.Value;
+                LifecycleTrackedAsset firstBgmPayload = firstBgmHandle.Value;
+
+                Assert.True(stateManager.ReturnToStartupMenu());
+                Assert.Equal(GameScreenState.StartupMenu, stateManager.CurrentState);
+                Assert.False(EntitySystem.IsAlive(spawnedHeroHandle));
+                Assert.Equal(0, EntitySystem.ActiveCount);
+
+                Assert.True(firstMapHandle.IsUnloaded);
+                Assert.True(firstBgmHandle.IsUnloaded);
+                Assert.Equal(1, firstMapPayload.DisposeCount);
+                Assert.Equal(1, firstBgmPayload.DisposeCount);
+                Assert.Throws<InvalidOperationException>(() => firstMapHandle.Value);
+                Assert.Throws<InvalidOperationException>(() => firstBgmHandle.Value);
+
+                Assert.True(globalFontHandle.IsLoaded);
+                Assert.Equal(0, globalFontPayload.DisposeCount);
+                Assert.Same(globalFontHandle, AssetManager.Get<LifecycleTrackedAsset>(StarBreakerGame.GlobalFontAssetKey));
+
+                Asset<LifecycleTrackedAsset> secondMapHandle = AssetManager.Request<LifecycleTrackedAsset>(
+                        "ingame/map",
+                        AssetScopes.InGame
+                );
+                Asset<LifecycleTrackedAsset> secondBgmHandle = AssetManager.Request<LifecycleTrackedAsset>(
+                        "ingame/bgm",
+                        AssetScopes.InGame
+                );
+                Assert.NotSame(firstMapHandle, secondMapHandle);
+                Assert.NotSame(firstBgmHandle, secondBgmHandle);
+                Assert.True(firstMapHandle.IsUnloaded);
+                Assert.True(firstBgmHandle.IsUnloaded);
+                Assert.True(secondMapHandle.IsPendingLoad);
+                Assert.True(secondBgmHandle.IsPendingLoad);
+
+                EntitySystem.RegisterBlueprint("hero");
+                var secondTasks = new List<LoadingTask>(AssetManager.CreateLoadingTasks("Loading InGame Assets"))
+                {
+                        new LoadingTask(
+                                "Spawning Hero",
+                                () => spawnedHeroHandle = EntitySystem.Spawn("hero", new Vector2(30f, 40f)).Handle
+                        ),
+                };
+
+                Assert.True(stateManager.StartLoading(secondTasks));
+                while (stateManager.CurrentState == GameScreenState.Loading)
+                {
+                        stateManager.UpdateLoading();
+                }
+
+                Assert.Equal(GameScreenState.InGame, stateManager.CurrentState);
+                Assert.True(EntitySystem.IsAlive(spawnedHeroHandle));
+                Assert.True(secondMapHandle.IsLoaded);
+                Assert.True(secondBgmHandle.IsLoaded);
+                Assert.True(firstMapHandle.IsUnloaded);
+                Assert.True(firstBgmHandle.IsUnloaded);
+                Assert.Equal(1, firstMapPayload.DisposeCount);
+                Assert.Equal(1, firstBgmPayload.DisposeCount);
+
+                LifecycleTrackedAsset secondMapPayload = secondMapHandle.Value;
+                LifecycleTrackedAsset secondBgmPayload = secondBgmHandle.Value;
+                Assert.Equal(0, secondMapPayload.DisposeCount);
+                Assert.Equal(0, secondBgmPayload.DisposeCount);
+
+                AssetManager.Shutdown();
+                Assert.True(globalFontHandle.IsUnloaded);
+                Assert.True(secondMapHandle.IsUnloaded);
+                Assert.True(secondBgmHandle.IsUnloaded);
+                Assert.Equal(1, globalFontPayload.DisposeCount);
+                Assert.Equal(1, secondMapPayload.DisposeCount);
+                Assert.Equal(1, secondBgmPayload.DisposeCount);
+                Assert.Equal(0, AssetManager.TrackedCount);
+                Assert.Equal(0, AssetManager.LoadedCount);
+                Assert.Equal(0, AssetManager.PendingLoadCount);
+                Assert.Throws<InvalidOperationException>(() => globalFontHandle.Value);
+
+                AssetManager.Shutdown();
+                Assert.Equal(1, globalFontPayload.DisposeCount);
+                Assert.Equal(1, secondMapPayload.DisposeCount);
+                Assert.Equal(1, secondBgmPayload.DisposeCount);
         }
 }
