@@ -216,8 +216,8 @@ public sealed class AssetManagerCoreTests : IDisposable
         [Fact]
         public void Load_StrictFailures_MarkFailedAndThrow()
         {
-                Assert.False(AssetManager.HasLoader<string>());
-                Assert.Throws<InvalidOperationException>(() => AssetManager.Load<string>("missing/loader"));
+                Assert.False(AssetManager.HasLoader<TrackingDisposableAsset>());
+                Assert.Throws<InvalidOperationException>(() => AssetManager.Load<TrackingDisposableAsset>("missing/loader"));
 
                 AssetEntry missingLoaderEntry = AssetManager._entries["missing/loader"];
                 Assert.True(missingLoaderEntry.IsFailed);
