@@ -7,8 +7,8 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace StarBreaker.Tiles;
 
-public delegate void TileVisitAction(in Tile tile);
-public delegate void TileDrawAction(in Tile tile, Rectangle destination, SpriteBatch spriteBatch);
+public delegate void TileVisitAction(int x, int y, in Tile tile);
+public delegate void TileDrawAction(int x, int y, in Tile tile, Rectangle destination, SpriteBatch spriteBatch);
 
 public sealed class TileMap
 {
@@ -53,32 +53,12 @@ public sealed class TileMap
 
                 Width = width;
                 Height = height;
-                MaxZ = 0;
-                InitializeCoordinates();
-        }
-
-        public void InitializeCoordinates()
-        {
-                Span<Tile> span = AsSpan();
-                int index = 0;
-                for (int y = 0; y < Height; ++y)
-                {
-                        for (int x = 0; x < Width; ++x)
-                        {
-                                span[index++] = new Tile(0, x, y, 0);
-                        }
-                }
+                Clear();
         }
 
         public void Clear()
         {
-                Span<Tile> span = AsSpan();
-                for (int i = 0; i < span.Length; ++i)
-                {
-                        span[i].Id = 0;
-                        span[i].Z = 0;
-                }
-
+                AsSpan().Clear();
                 MaxZ = 0;
         }
 
@@ -108,9 +88,9 @@ public sealed class TileMap
 
         public ref Tile GetTileRef(int x, int y) => ref _tiles[y * Width + x];
 
-        public void SetTile(int x, int y, int id, int z = 0)
+        public void SetTile(int x, int y, short id, short z = 0)
         {
-                _tiles[y * Width + x] = new Tile(id, x, y, z);
+                _tiles[y * Width + x] = new Tile(id, z);
                 if (z > MaxZ)
                 {
                         MaxZ = z;
@@ -172,7 +152,7 @@ public sealed class TileMap
                         ReadOnlySpan<Tile> row = GetRowReadOnlySlice(y, visible.Left, visible.Width);
                         for (int i = 0; i < row.Length; ++i)
                         {
-                                action(in row[i]);
+                                action(visible.Left + i, y, in row[i]);
                         }
                 }
         }
@@ -195,10 +175,11 @@ public sealed class TileMap
                                         continue;
                                 }
 
-                                int screenX = tile.X * TileSize - worldViewport.X;
-                                int screenY = tile.Y * TileSize - tile.Z * ElevationStep - worldViewport.Y;
+                                int x = visible.Left + i;
+                                int screenX = x * TileSize - worldViewport.X;
+                                int screenY = y * TileSize - tile.Z * ElevationStep - worldViewport.Y;
                                 var destination = new Rectangle(screenX, screenY, TileSize, TileSize);
-                                drawTile(in tile, destination, spriteBatch);
+                                drawTile(x, y, in tile, destination, spriteBatch);
                         }
                 }
         }
