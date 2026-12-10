@@ -17,10 +17,45 @@ public static class UiControls
         )
         {
                 return new UiView.Element(
-                    (batch, origin) => batch.Draw(pixel, Place(bounds, origin), color),
+                    (batch, origin) => DrawRect(batch, pixel, Place(bounds, origin), color),
                     Offset: bounds.Location,
                     Children: children
                 );
+        }
+
+        public static UiView.Element Label(
+                SystemFontRenderer? fontRenderer,
+                Rectangle bounds,
+                Color textColor,
+                Func<string> textProvider,
+                float fontSize = SystemFontRenderer.DefaultFontSize,
+                bool centered = false
+        )
+        {
+                return new UiView.Element(
+                        (batch, origin) => DrawLabelText(
+                                batch,
+                                Place(bounds, origin),
+                                fontRenderer,
+                                textProvider,
+                                textColor,
+                                fontSize,
+                                centered
+                        ),
+                        Offset: bounds.Location
+                );
+        }
+
+        public static UiView.Element Label(
+                SystemFontRenderer? fontRenderer,
+                Rectangle bounds,
+                Color textColor,
+                string text,
+                float fontSize = SystemFontRenderer.DefaultFontSize,
+                bool centered = false
+        )
+        {
+                return Label(fontRenderer, bounds, textColor, () => text, fontSize, centered);
         }
 
         public static UiView.Element Button(
@@ -30,13 +65,63 @@ public static class UiControls
             Action onClick
         )
         {
+                return Button(pixel, bounds, color, onClick, null, (Func<string>?)null);
+        }
+
+        public static UiView.Element Button(
+                Texture2D? pixel,
+                Rectangle bounds,
+                Color color,
+                Action onClick,
+                SystemFontRenderer? fontRenderer,
+                string label,
+                Color? textColor = null,
+                float fontSize = SystemFontRenderer.DefaultFontSize
+        )
+        {
+                return Button(
+                        pixel,
+                        bounds,
+                        color,
+                        onClick,
+                        fontRenderer,
+                        () => label,
+                        textColor,
+                        fontSize
+                );
+        }
+
+        public static UiView.Element Button(
+                Texture2D? pixel,
+                Rectangle bounds,
+                Color color,
+                Action onClick,
+                SystemFontRenderer? fontRenderer,
+                Func<string>? textProvider,
+                Color? textColor = null,
+                float fontSize = SystemFontRenderer.DefaultFontSize
+        )
+        {
                 var localBounds = Place(bounds, Point.Zero);
                 var hovered = false;
                 var hoverColor = Color.Lerp(color, Color.White, 0.25f);
+                var resolvedTextColor = textColor ?? Color.White;
 
                 return new UiView.Element(
                     (batch, origin) =>
-                        batch.Draw(pixel, Place(bounds, origin), hovered ? hoverColor : color),
+                    {
+                            var target = Place(bounds, origin);
+                            DrawRect(batch, pixel, target, hovered ? hoverColor : color);
+                            DrawLabelText(
+                                    batch,
+                                    target,
+                                    fontRenderer,
+                                    textProvider,
+                                    resolvedTextColor,
+                                    fontSize,
+                                    centered: true
+                            );
+                    },
                     localBounds.Contains,
                     OnClick: onClick,
                     OnMouseEnter: () => hovered = true,
@@ -132,5 +217,64 @@ public static class UiControls
         {
                 bounds.Location = origin;
                 return bounds;
+        }
+
+        public static Vector2 CalculateTextPosition(
+                Rectangle bounds,
+                Vector2 textSize,
+                bool centered
+        )
+        {
+                float x = centered
+                        ? bounds.X + (bounds.Width - textSize.X) * 0.5f
+                        : bounds.X;
+                float y = bounds.Y + (bounds.Height - textSize.Y) * 0.5f;
+                return new Vector2(MathF.Round(x), MathF.Round(y));
+        }
+
+        public static void DrawRect(
+                SpriteBatch? batch,
+                Texture2D? pixel,
+                Rectangle target,
+                Color color
+        )
+        {
+                if (batch is null || batch.IsDisposed || pixel is null || pixel.IsDisposed)
+                {
+                        return;
+                }
+
+                batch.Draw(pixel, target, color);
+        }
+
+        public static void DrawLabelText(
+                SpriteBatch? batch,
+                Rectangle target,
+                SystemFontRenderer? fontRenderer,
+                Func<string>? textProvider,
+                Color textColor,
+                float fontSize,
+                bool centered
+        )
+        {
+                if (
+                        batch is null
+                        || batch.IsDisposed
+                        || fontRenderer is not { IsReady: true }
+                        || textProvider is null
+                )
+                {
+                        return;
+                }
+
+                string text = textProvider();
+                if (string.IsNullOrEmpty(text))
+                {
+                        return;
+                }
+
+                Vector2 size = fontRenderer.MeasureText(text, fontSize);
+                Vector2 position = CalculateTextPosition(target, size, centered);
+                fontRenderer.DrawText(batch, text, position, textColor, fontSize);
         }
 }
