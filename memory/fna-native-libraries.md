@@ -14,3 +14,11 @@
 - HEAD `dca470fc5c71ffd43c80cdc50c69296b2cfb34b8`
 - 命令 `GH_PROMPT_DISABLED=1 gh issue list --repo DPapyru/StarBreaker --state all --search 'UI in:title' --limit 30 --json number,title,state,url` 在沙箱内无法连接本机代理。授权联网后用 `gh issue list --repo DPapyru/StarBreaker --state all --limit 100 --json number,title,state,url` 成功取得条目。
 - 命令 `SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy FNA3D_FORCE_DRIVER=OpenGL LD_LIBRARY_PATH="$PWD/.local/fna/lib64" dotnet /tmp/starbreaker-ui-check.jJ8Il8/bin/Debug/net8.0/Check.dll` 在 `RunOneFrame()` 结束后从后备缓冲区读回黑色。临时程序改为在 `RenderTarget2D` 中调用游戏绘制并读回像素，且显式设置游戏为激活状态，验证了按钮移入、点击、移出和取消点击。游戏代码和配置无须为此调整。
+
+- 失败的命令行
+  - `git rev-parse HEAD`: `acd38b61f6ac115b0a8d1221a0df48bafaf659e0`
+  - 命令: `gh issue view 56 --comments`（沙箱内提示需 `gh auth login`，退出码 4；授权联网后返回退出码 1：`GraphQL: Projects (classic) is being deprecated in favor of the new Projects experience... (repository.issue.projectCards)`）
+- 执行的修复
+  - `git rev-parse HEAD`: `acd38b61f6ac115b0a8d1221a0df48bafaf659e0`
+  - `git diff`: 无仓库文件修改
+  - 描述: 在授权网络下改用 `gh issue view 56 --repo DPapyru/StarBreaker --json number,title,state,body,comments,labels,url`，显式指定 `--json` 字段绕过已废弃的 `projectCards` 查询并成功获取 Issue #56。
