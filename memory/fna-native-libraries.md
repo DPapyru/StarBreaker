@@ -22,3 +22,11 @@
   - `git rev-parse HEAD`: `acd38b61f6ac115b0a8d1221a0df48bafaf659e0`
   - `git diff`: 无仓库文件修改
   - 描述: 在授权网络下改用 `gh issue view 56 --repo DPapyru/StarBreaker --json number,title,state,body,comments,labels,url`，显式指定 `--json` 字段绕过已废弃的 `projectCards` 查询并成功获取 Issue #56。
+
+- 失败的命令行
+  - `git rev-parse HEAD`: `7eef24017ba5d57b8e8f3284dd8f195c7b50bc4b`
+  - 命令: `git checkout -b refactor/58-tile-struct-optimization` 与 `git add ...`（沙箱内提示 `unable to create directory for .git/refs/heads/...` / `无法创建 .git/index.lock：只读文件系统`，退出码 128）
+- 执行的修复
+  - `git rev-parse HEAD`: `7eef24017ba5d57b8e8f3284dd8f195c7b50bc4b`
+  - `git diff`: 无仓库文件修改
+  - 描述: 沙箱将 `.git/` 挂载为只读目录，改用授权执行模式运行写 `.git/` 的 Git 命令（如 `checkout -b`、`add`、`commit`、`push`）后均成功完成。

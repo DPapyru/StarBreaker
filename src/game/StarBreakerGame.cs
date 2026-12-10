@@ -383,26 +383,29 @@ public sealed class StarBreakerGame : Game
 
         public static void PopulateDemoTileMap(TileMap map)
         {
-                Span<Tile> span = map.AsSpan();
-                for (int i = 0; i < span.Length; ++i)
+                for (int y = 0; y < map.Height; ++y)
                 {
-                        ref Tile tile = ref span[i];
-                        int localX = tile.X % 40;
-                        int localY = tile.Y % 24;
-                        if (IsInBox(localX, localY, 22, 30, 6, 10))
+                        int localY = y % 24;
+                        Span<Tile> row = map.GetRowSpan(y);
+                        for (int x = 0; x < row.Length; ++x)
                         {
-                                tile.Id = 3;
-                                tile.Z = 4;
-                        }
-                        else if (IsInBox(localX, localY, 18, 34, 4, 14))
-                        {
-                                tile.Id = 2;
-                                tile.Z = 2;
-                        }
-                        else
-                        {
-                                tile.Id = 1;
-                                tile.Z = 0;
+                                int localX = x % 40;
+                                ref Tile tile = ref row[x];
+                                if (IsInBox(localX, localY, 22, 30, 6, 10))
+                                {
+                                        tile.Id = 3;
+                                        tile.Z = 4;
+                                }
+                                else if (IsInBox(localX, localY, 18, 34, 4, 14))
+                                {
+                                        tile.Id = 2;
+                                        tile.Z = 2;
+                                }
+                                else
+                                {
+                                        tile.Id = 1;
+                                        tile.Z = 0;
+                                }
                         }
                 }
 
@@ -427,7 +430,7 @@ public sealed class StarBreakerGame : Game
                 return alt ? new Color(108, 122, 134) : new Color(100, 114, 126);
         }
 
-        public void DrawDemoTile(in Tile tile, Rectangle destination, SpriteBatch spriteBatch)
+        public void DrawDemoTile(int x, int y, in Tile tile, Rectangle destination, SpriteBatch spriteBatch)
         {
                 if (_tileMap is not TileMap tileMap)
                 {
@@ -445,7 +448,7 @@ public sealed class StarBreakerGame : Game
                         spriteBatch.Draw(_pixel, cliffBounds, new Color(74, 82, 92));
                 }
 
-                bool alt = ((tile.X + tile.Y) & 1) == 0;
+                bool alt = ((x + y) & 1) == 0;
                 spriteBatch.Draw(_pixel, destination, GetDemoTileColor(tile.Id, alt));
         }
 
