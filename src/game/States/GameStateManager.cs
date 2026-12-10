@@ -90,8 +90,6 @@ public sealed class GameStateManager
                 _loadingProgress = 0f;
                 _currentLoadingTaskName = _loadingTasks.Count > 0 ? _loadingTasks[0].Name : string.Empty;
                 _currentState = GameScreenState.Loading;
-
-                // TODO(#24): 接入资产管理类执行资产异步/分步加载与卸载
                 return true;
         }
 
