@@ -1,6 +1,8 @@
 #nullable enable
 
 using System;
+using System.Buffers.Binary;
+using System.Collections.Generic;
 using System.IO;
 using FontStashSharp;
 using Microsoft.Xna.Framework;
@@ -181,5 +183,191 @@ public sealed class SystemFontRendererTests
                 renderer.Dispose();
                 renderer.Dispose();
                 Assert.False(renderer.IsReady);
+        }
+
+        /// <summary>
+        /// 验证系统仅先命中缺少 ASCII 的 CJK 字体时，会自动补齐支持 ASCII 的字体并确保设置页文本均存在真实字形。
+        /// </summary>
+        [Fact]
+        public void SelectStartupFonts_CombinesCjkOnlyAndAsciiOnlyFontsWithAsciiFirst()
+        {
+                byte[]? cjkOnlyBytes = TryReadFirstExistingFont(
+                        "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf"
+                );
+                byte[]? asciiOnlyBytes = TryReadFirstExistingFont(
+                        "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+                        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+                        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"
+                );
+                if (cjkOnlyBytes is null || asciiOnlyBytes is null)
+                {
+                        return;
+                }
+
+                const string cjkPath = "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf";
+                const string asciiPath = "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf";
+
+                List<SystemFontRenderer.LoadedFontEntry> entries = SystemFontRenderer.SelectStartupFonts(
+                        baseDir: Path.Combine(Path.GetTempPath(), $"sb-empty-{Guid.NewGuid():N}"),
+                        fileExists: path => path == cjkPath || path == asciiPath,
+                        readAllBytes: path => path == cjkPath ? cjkOnlyBytes : asciiOnlyBytes
+                );
+
+                Assert.Equal(2, entries.Count);
+                Assert.Equal(asciiPath, entries[0].Path);
+                Assert.Equal(cjkPath, entries[1].Path);
+
+                using var fontSystem = new FontSystem();
+                foreach (SystemFontRenderer.LoadedFontEntry entry in entries)
+                {
+                        fontSystem.AddFont(entry.Bytes);
+                }
+
+                DynamicSpriteFont font = fontSystem.GetFont(SystemFontRenderer.DefaultFontSize);
+                Assert.True(SystemFontRenderer.HasAllGlyphs(font, "STARBREAKER"));
+                Assert.True(SystemFontRenderer.HasAllGlyphs(font, "FPS:60"));
+                Assert.True(SystemFontRenderer.HasAllGlyphs(font, "VSync:ON"));
+                Assert.True(SystemFontRenderer.HasAllGlyphs(font, "FrameSkip:ON"));
+                Assert.True(SystemFontRenderer.HasAllGlyphs(font, "MoveUp:W"));
+                Assert.True(SystemFontRenderer.HasAllGlyphs(font, "MouseSecondary:MouseRight"));
+                Assert.True(SystemFontRenderer.HasAllGlyphs(font, "游戏开始(Start)"));
+                Assert.True(SystemFontRenderer.HasAllGlyphs(font, "设置(Settings)"));
+                Assert.True(SystemFontRenderer.HasAllGlyphs(font, "重置默认(Reset)"));
+                Assert.True(SystemFontRenderer.HasAllGlyphs(font, "返回(Back)"));
+        }
+
+        /// <summary>
+        /// 验证本地 assets 字体覆盖保持最高优先级，并在仅覆盖单语种时自动补充系统缺失语种字体。
+        /// </summary>
+        [Fact]
+        public void SelectStartupFonts_LocalOverrideRetainsPriorityAndSupplementsMissingScript()
+        {
+                byte[]? cjkOnlyBytes = TryReadFirstExistingFont(
+                        "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf"
+                );
+                byte[]? asciiOnlyBytes = TryReadFirstExistingFont(
+                        "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+                        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+                );
+                if (cjkOnlyBytes is null || asciiOnlyBytes is null)
+                {
+                        return;
+                }
+
+                string baseDir = Path.Combine(Path.GetTempPath(), "sb-local-fallback");
+                string localFontPath = Path.Combine(baseDir, "assets", "fonts", "font.ttf");
+                const string systemCjkPath = "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf";
+
+                List<SystemFontRenderer.LoadedFontEntry> entries = SystemFontRenderer.SelectStartupFonts(
+                        baseDir,
+                        fileExists: path => path == localFontPath || path == systemCjkPath,
+                        readAllBytes: path => path == localFontPath ? asciiOnlyBytes : cjkOnlyBytes
+                );
+
+                Assert.Equal(2, entries.Count);
+                Assert.Equal(localFontPath, entries[0].Path);
+                Assert.Equal(systemCjkPath, entries[1].Path);
+        }
+
+        /// <summary>
+        /// 验证 TTC 字体集解析能安全拒绝损坏数据，并能从合法 TTC 容器提取可用 SFNT 字体。
+        /// </summary>
+        [Fact]
+        public void ExtractTtcFont_UnpacksValidCollectionAndRejectsMalformedHeaders()
+        {
+                Assert.Null(SystemFontRenderer.ExtractTtcFont(null));
+                Assert.Null(SystemFontRenderer.ExtractTtcFont(Array.Empty<byte>()));
+                Assert.Null(SystemFontRenderer.ExtractTtcFont([0x00, 0x01, 0x00, 0x00, 0x00]));
+                Assert.Null(SystemFontRenderer.ExtractTtcFont("ttcf\0\x01\0\0\0\0\0\x01\0\0\0\xff"u8.ToArray()));
+
+                byte[]? ttfBytes = TryReadFirstExistingFont(
+                        "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+                        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+                        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+                        @"C:\Windows\Fonts\segoeui.ttf",
+                        @"C:\Windows\Fonts\arial.ttf"
+                );
+                if (ttfBytes is null)
+                {
+                        return;
+                }
+
+                byte[] syntheticTtc = WrapSingleTtfAsTtc(ttfBytes);
+                byte[]? extracted = SystemFontRenderer.ExtractTtcFont(syntheticTtc);
+
+                Assert.NotNull(extracted);
+                using var fontSystem = new FontSystem();
+                fontSystem.AddFont(extracted);
+                DynamicSpriteFont font = fontSystem.GetFont(SystemFontRenderer.DefaultFontSize);
+                Assert.True(SystemFontRenderer.HasAllGlyphs(font, "FPS:60"));
+        }
+
+        /// <summary>
+        /// 验证宿主环境通过 SelectStartupFonts 选中的字体组合至少可无头覆盖真实 ASCII 字形（且存在 CJK 字体时覆盖设置文本）。
+        /// </summary>
+        [Fact]
+        public void SelectStartupFonts_OnHostEnvironment_CoversExpectedGlyphs()
+        {
+                List<SystemFontRenderer.LoadedFontEntry> entries = SystemFontRenderer.SelectStartupFonts();
+                if (entries.Count == 0)
+                {
+                        return;
+                }
+
+                using var fontSystem = new FontSystem();
+                foreach (SystemFontRenderer.LoadedFontEntry entry in entries)
+                {
+                        fontSystem.AddFont(entry.Bytes);
+                }
+
+                DynamicSpriteFont font = fontSystem.GetFont(SystemFontRenderer.DefaultFontSize);
+                Assert.True(SystemFontRenderer.HasAllGlyphs(font, "FPS:60"));
+                Assert.True(SystemFontRenderer.HasAllGlyphs(font, "MoveUp:W"));
+
+                if (Array.Exists(entries.ToArray(), entry => entry.SupportsCjk))
+                {
+                        Assert.True(SystemFontRenderer.HasAllGlyphs(font, "设置(Settings)"));
+                        Assert.True(SystemFontRenderer.HasAllGlyphs(font, "重置默认(Reset)"));
+                }
+        }
+
+        private static byte[]? TryReadFirstExistingFont(params string[] paths)
+        {
+                foreach (string path in paths)
+                {
+                        if (File.Exists(path))
+                        {
+                                return File.ReadAllBytes(path);
+                        }
+                }
+
+                return null;
+        }
+
+        private static byte[] WrapSingleTtfAsTtc(byte[] ttfBytes)
+        {
+                const int ttcHeaderSize = 16;
+                var ttc = new byte[ttcHeaderSize + ttfBytes.Length];
+                ttc[0] = (byte)'t';
+                ttc[1] = (byte)'t';
+                ttc[2] = (byte)'c';
+                ttc[3] = (byte)'f';
+                BinaryPrimitives.WriteUInt32BigEndian(ttc.AsSpan(4, 4), 0x00010000u);
+                BinaryPrimitives.WriteUInt32BigEndian(ttc.AsSpan(8, 4), 1u);
+                BinaryPrimitives.WriteUInt32BigEndian(ttc.AsSpan(12, 4), ttcHeaderSize);
+                Buffer.BlockCopy(ttfBytes, 0, ttc, ttcHeaderSize, ttfBytes.Length);
+
+                int numTables = BinaryPrimitives.ReadUInt16BigEndian(ttc.AsSpan(ttcHeaderSize + 4, 2));
+                for (int i = 0; i < numTables; ++i)
+                {
+                        int offsetFieldPos = ttcHeaderSize + 12 + i * 16 + 8;
+                        uint tableOffset = BinaryPrimitives.ReadUInt32BigEndian(ttc.AsSpan(offsetFieldPos, 4));
+                        BinaryPrimitives.WriteUInt32BigEndian(
+                                ttc.AsSpan(offsetFieldPos, 4),
+                                tableOffset + ttcHeaderSize
+                        );
+                }
+
+                return ttc;
         }
 }
