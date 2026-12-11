@@ -2,6 +2,7 @@
 
 using System;
 using Microsoft.Xna.Framework;
+using StarBreaker.Input;
 
 namespace StarBreaker.Entities.Components;
 
@@ -9,19 +10,44 @@ namespace StarBreaker.Entities.Components;
 public enum EntityActionIntent : uint
 {
         None = 0,
-        Primary = 1u << 0,
-        Secondary = 1u << 1,
-        Interact = 1u << 2,
+        Attack = 1u << 0,
+        Attack2 = 1u << 1,
+        SpecialAttack = 1u << 2,
         Jump = 1u << 3,
-        Dash = 1u << 4,
+        Interact = 1u << 4,
 }
 
-public sealed class EntityInputComponent
+public sealed partial class EntityInputComponent
 {
+        public const int DefaultHistoryCapacity = 128;
+        public const float DefaultBufferSeconds = 0.15f;
+        public const int ActionSlotCount = 5;
+
         public Vector2 MoveIntent;
         public Vector2 AimIntent;
         public uint HeldActions;
         public uint PreviousActions;
+        public int _facingX = 1;
+        public float _elapsedTime;
+        public long _consumedSequenceId;
+        public InputDirection8 _currentWorldDirection;
+
+        public int FacingX => _facingX;
+        public float ElapsedTime => _elapsedTime;
+        public long ConsumedSequenceId => _consumedSequenceId;
+        public InputDirection8 CurrentWorldDirection => _currentWorldDirection;
+
+        public EntityInputComponent()
+                : this(DefaultHistoryCapacity)
+        {
+        }
+
+        public EntityInputComponent(int historyCapacity)
+        {
+                ArgumentOutOfRangeException.ThrowIfNegativeOrZero(historyCapacity);
+                _history = new InputFrameRecord[historyCapacity];
+                _historyFrameStartTimes = new float[historyCapacity];
+        }
 
         public void BeginFrame()
         {
@@ -56,6 +82,49 @@ public sealed class EntityInputComponent
                 HeldActions &= ~mask;
         }
 
+        public void SetFacingX(int facingX)
+        {
+                _facingX = InputDirectionHelper.NormalizeFacingX(facingX);
+        }
+
+        public void UpdateFrame(
+                float dt,
+                Vector2 moveIntent,
+                uint heldActions,
+                int? facingX = null,
+                bool clampMagnitude = true
+        )
+        {
+                if (!float.IsFinite(dt) || dt < 0f)
+                {
+                        throw new ArgumentOutOfRangeException(nameof(dt));
+                }
+
+                BeginFrame();
+                SetMoveIntent(moveIntent, clampMagnitude);
+                HeldActions = heldActions;
+                if (facingX is int requestedFacingX)
+                {
+                        SetFacingX(requestedFacingX);
+                }
+
+                CommitFrame(dt);
+        }
+
+        public void CommitFrame(float dt)
+        {
+                if (!float.IsFinite(dt) || dt < 0f)
+                {
+                        throw new ArgumentOutOfRangeException(nameof(dt));
+                }
+
+                _elapsedTime += dt;
+                InputDirection8 worldDirection = InputDirectionHelper.FromVector(MoveIntent);
+                _currentWorldDirection = worldDirection;
+                UpdateHoldDurations(dt, worldDirection);
+                RecordFrameHistory(worldDirection, dt);
+        }
+
         public bool IsHeld(EntityActionIntent action) => IsHeldMask((uint)action);
 
         public bool IsPressed(EntityActionIntent action) => IsPressedMask((uint)action);
@@ -74,5 +143,10 @@ public sealed class EntityInputComponent
                 AimIntent = Vector2.Zero;
                 HeldActions = 0;
                 PreviousActions = 0;
+                _facingX = 1;
+                _elapsedTime = 0f;
+                _consumedSequenceId = 0;
+                _currentWorldDirection = InputDirection8.Neutral;
+                ResetHistoryAndHolds();
         }
 }

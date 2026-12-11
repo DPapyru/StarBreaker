@@ -88,7 +88,7 @@ public sealed class GameMenuViews
         public static Rectangle GetKeybindButtonBounds(BindableAction action)
         {
                 int index = GameSettings.GetActionIndex(action);
-                return new Rectangle(412, 118 + index * 46, 324, 38);
+                return new Rectangle(412, 116 + index * 41, 324, 35);
         }
 
         public static Rectangle ToLocalBounds(Rectangle screenBounds, Point panelOrigin)

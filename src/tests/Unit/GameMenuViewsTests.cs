@@ -88,16 +88,16 @@ public sealed class GameMenuViewsTests
                         settingsChildren[7 + i] = GameMenuViews.GetKeybindButtonBounds(GameSettings.AllActions[i]);
                 }
 
+                Assert.Equal(8, GameSettings.AllActions.Length);
                 AssertContainedAndNonOverlapping(viewport, GameMenuViews.SettingsPanelBounds, settingsChildren);
                 Assert.True(GameMenuViews.SettingsPanelBounds.Contains(GameMenuViews.SettingsKeybindHeaderBounds));
                 Assert.False(GameMenuViews.SettingsKeybindHeaderBounds.Intersects(GameMenuViews.SettingsTitleBounds));
                 foreach (BindableAction action in GameSettings.AllActions)
                 {
-                        Assert.False(
-                                GameMenuViews.SettingsKeybindHeaderBounds.Intersects(
-                                        GameMenuViews.GetKeybindButtonBounds(action)
-                                )
-                        );
+                        Rectangle buttonBounds = GameMenuViews.GetKeybindButtonBounds(action);
+                        Assert.True(GameMenuViews.SettingsPanelBounds.Contains(buttonBounds));
+                        Assert.True(buttonBounds.Bottom <= GameMenuViews.SettingsPanelBounds.Bottom);
+                        Assert.False(GameMenuViews.SettingsKeybindHeaderBounds.Intersects(buttonBounds));
                 }
 
                 Rectangle[] loadingChildren =
@@ -227,7 +227,9 @@ public sealed class GameMenuViewsTests
                 Assert.Equal("MoveUp: W", menus.GetBindingButtonText(BindableAction.MoveUp));
                 Assert.Equal("MoveDown: S", menus.GetBindingButtonText(BindableAction.MoveDown));
                 Assert.Equal("Jump: Space", menus.GetBindingButtonText(BindableAction.Jump));
-                Assert.Equal("MouseSecondary: MouseRight", menus.GetBindingButtonText(BindableAction.MouseSecondary));
+                Assert.Equal("Attack: MouseLeft", menus.GetBindingButtonText(BindableAction.Attack));
+                Assert.Equal("Attack2: MouseRight", menus.GetBindingButtonText(BindableAction.Attack2));
+                Assert.Equal("SpecialAttack: None", menus.GetBindingButtonText(BindableAction.SpecialAttack));
 
                 ClickAt(menus, GameMenuViews.GetKeybindButtonBounds(BindableAction.MoveUp).Center);
                 Assert.Equal(BindableAction.MoveUp, menus.PendingRebindAction);
@@ -261,10 +263,20 @@ public sealed class GameMenuViewsTests
                 Assert.Null(menus.PendingRebindAction);
                 Assert.False(menus.SettingsView.IsCapturingRawInput);
                 Assert.Equal(InputBinding.FromMouse(MouseButton.Right), settings.GetBinding(BindableAction.Jump));
-                Assert.Equal(InputBinding.None, settings.GetBinding(BindableAction.MouseSecondary));
+                Assert.Equal(InputBinding.None, settings.GetBinding(BindableAction.Attack2));
                 Assert.Equal("Jump: MouseRight", menus.GetBindingButtonText(BindableAction.Jump));
-                Assert.Equal("MouseSecondary: None", menus.GetBindingButtonText(BindableAction.MouseSecondary));
+                Assert.Equal("Attack2: None", menus.GetBindingButtonText(BindableAction.Attack2));
                 Assert.Equal(2, settingsChangedCount);
+
+                ClickAt(menus, GameMenuViews.GetKeybindButtonBounds(BindableAction.SpecialAttack).Center);
+                Assert.Equal(BindableAction.SpecialAttack, menus.PendingRebindAction);
+                StepFrame(menus, 0, 0, ButtonState.Released, ButtonState.Released, Keys.Q);
+
+                Assert.Null(menus.PendingRebindAction);
+                Assert.False(menus.SettingsView.IsCapturingRawInput);
+                Assert.Equal(InputBinding.FromKey(Keys.Q), settings.GetBinding(BindableAction.SpecialAttack));
+                Assert.Equal("SpecialAttack: Q", menus.GetBindingButtonText(BindableAction.SpecialAttack));
+                Assert.Equal(3, settingsChangedCount);
         }
 
         /// <summary>
