@@ -26,6 +26,8 @@ public sealed class ProjectMetadata
         public List<string> ReferencePaths { get; set; } = new();
 }
 
+public sealed record ReferenceItemInfo(string FullPath, string? SourceProjectFile);
+
 public static class ProjectMetadataLoader
 {
         public const int CurrentCacheVersion = 1;
@@ -290,8 +292,8 @@ public static class ProjectMetadataLoader
                 JsonElement properties = root.GetProperty("Properties");
 
                 List<string> compileFiles = ReadItemFullPaths(items, "Compile");
-                List<string> rawReferences = ReadItemFullPaths(items, "ReferencePath");
-                List<string> resolvedReferences = ResolveReferencePaths(rawReferences, replacedReferenceFileName);
+                List<ReferenceItemInfo> rawReferences = ReadReferenceItems(items);
+                List<string> resolvedReferences = ResolveAndEnsureReferencePaths(rawReferences, replacedReferenceFileName);
 
                 return new ProjectMetadata
                 {
@@ -385,6 +387,60 @@ public static class ProjectMetadataLoader
                 return paths.Distinct(StringComparer.Ordinal).OrderBy(x => x, StringComparer.Ordinal).ToList();
         }
 
+        public static List<ReferenceItemInfo> ReadReferenceItems(JsonElement itemsElement)
+        {
+                var byPath = new Dictionary<string, ReferenceItemInfo>(StringComparer.Ordinal);
+                if (!itemsElement.TryGetProperty("ReferencePath", out JsonElement array))
+                {
+                        return new List<ReferenceItemInfo>();
+                }
+
+                foreach (JsonElement element in array.EnumerateArray())
+                {
+                        if (!element.TryGetProperty("FullPath", out JsonElement fullPathElement))
+                        {
+                                continue;
+                        }
+
+                        string? fullPath = fullPathElement.GetString();
+                        if (string.IsNullOrWhiteSpace(fullPath))
+                        {
+                                continue;
+                        }
+
+                        string normalizedPath = Path.GetFullPath(fullPath);
+                        string? sourceProject = TryReadSourceProjectFile(element);
+                        if (!byPath.TryGetValue(normalizedPath, out ReferenceItemInfo? existing)
+                                || (existing.SourceProjectFile is null && sourceProject is not null))
+                        {
+                                byPath[normalizedPath] = new ReferenceItemInfo(normalizedPath, sourceProject);
+                        }
+                }
+
+                return byPath.Values.OrderBy(item => item.FullPath, StringComparer.Ordinal).ToList();
+        }
+
+        public static string? TryReadSourceProjectFile(JsonElement referenceElement)
+        {
+                if (!referenceElement.TryGetProperty("ReferenceSourceTarget", out JsonElement targetElement))
+                {
+                        return null;
+                }
+
+                if (!string.Equals(targetElement.GetString(), "ProjectReference", StringComparison.OrdinalIgnoreCase))
+                {
+                        return null;
+                }
+
+                if (!referenceElement.TryGetProperty("MSBuildSourceProjectFile", out JsonElement sourceElement))
+                {
+                        return null;
+                }
+
+                string? sourceProject = sourceElement.GetString();
+                return string.IsNullOrWhiteSpace(sourceProject) ? null : Path.GetFullPath(sourceProject);
+        }
+
         public static string ReadProperty(JsonElement propertiesElement, string propertyName, string fallback)
         {
                 if (!propertiesElement.TryGetProperty(propertyName, out JsonElement value))
@@ -425,6 +481,104 @@ public static class ProjectMetadataLoader
                 }
 
                 return resolved;
+        }
+
+        public static List<string> ResolveAndEnsureReferencePaths(
+                List<ReferenceItemInfo> rawItems,
+                string? replacedReferenceFileName,
+                Func<string, bool>? projectBuilder = null
+        )
+        {
+                ArgumentNullException.ThrowIfNull(rawItems);
+
+                List<string> missingProjects = CollectMissingSourceProjects(rawItems, replacedReferenceFileName);
+                if (missingProjects.Count > 0)
+                {
+                        Func<string, bool> builder = projectBuilder ?? BuildReferencedProject;
+                        foreach (string projectFile in missingProjects)
+                        {
+                                _ = builder(projectFile);
+                        }
+                }
+
+                var resolved = new List<string>(rawItems.Count);
+                foreach (ReferenceItemInfo item in rawItems)
+                {
+                        resolved.Add(ResolveSingleReferencePath(item.FullPath, replacedReferenceFileName));
+                }
+
+                return resolved.Distinct(StringComparer.Ordinal).OrderBy(path => path, StringComparer.Ordinal).ToList();
+        }
+
+        public static List<string> CollectMissingSourceProjects(
+                List<ReferenceItemInfo> rawItems,
+                string? replacedReferenceFileName
+        )
+        {
+                var missingProjects = new HashSet<string>(StringComparer.Ordinal);
+                foreach (ReferenceItemInfo item in rawItems)
+                {
+                        if (IsReplacedReference(item.FullPath, replacedReferenceFileName))
+                        {
+                                continue;
+                        }
+
+                        string resolvedPath = ResolveSingleReferencePath(item.FullPath, replacedReferenceFileName);
+                        if (File.Exists(resolvedPath))
+                        {
+                                continue;
+                        }
+
+                        if (!string.IsNullOrWhiteSpace(item.SourceProjectFile) && File.Exists(item.SourceProjectFile))
+                        {
+                                missingProjects.Add(item.SourceProjectFile);
+                        }
+                }
+
+                return missingProjects.OrderBy(path => path, StringComparer.Ordinal).ToList();
+        }
+
+        public static bool BuildReferencedProject(string projectPath)
+        {
+                ArgumentException.ThrowIfNullOrWhiteSpace(projectPath);
+
+                string fullProjectPath = Path.GetFullPath(projectPath);
+                string? projectDir = Path.GetDirectoryName(fullProjectPath);
+                bool hasAssets = !string.IsNullOrWhiteSpace(projectDir)
+                        && File.Exists(Path.Combine(projectDir, "obj", "project.assets.json"));
+
+                var startInfo = new ProcessStartInfo
+                {
+                        FileName = "dotnet",
+                        RedirectStandardOutput = true,
+                        RedirectStandardError = true,
+                        UseShellExecute = false,
+                        CreateNoWindow = true,
+                };
+                startInfo.ArgumentList.Add("build");
+                startInfo.ArgumentList.Add(fullProjectPath);
+                startInfo.ArgumentList.Add("-c");
+                startInfo.ArgumentList.Add("Release");
+                startInfo.ArgumentList.Add("--nologo");
+                startInfo.ArgumentList.Add("-v");
+                startInfo.ArgumentList.Add("quiet");
+                if (hasAssets)
+                {
+                        startInfo.ArgumentList.Add("--no-restore");
+                }
+
+                using Process? process = Process.Start(startInfo);
+                if (process is null)
+                {
+                        return false;
+                }
+
+                var stdoutTask = process.StandardOutput.ReadToEndAsync();
+                var stderrTask = process.StandardError.ReadToEndAsync();
+                process.WaitForExit();
+                _ = stdoutTask.GetAwaiter().GetResult();
+                _ = stderrTask.GetAwaiter().GetResult();
+                return process.ExitCode == 0;
         }
 
         public static string ResolveSingleReferencePath(string path, string? replacedReferenceFileName)

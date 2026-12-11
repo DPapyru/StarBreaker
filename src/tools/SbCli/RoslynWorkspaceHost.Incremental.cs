@@ -27,6 +27,7 @@ public sealed class ProjectCompilationState
         public CSharpCompilation Compilation { get; set; }
         public Dictionary<string, FileTreeSnapshot> FileSnapshots { get; set; }
         public MetadataReference? GameReferenceUsed { get; set; }
+        public Dictionary<string, FileFingerprint> ReferenceFingerprints { get; set; }
 
         public ProjectCompilationState(
                 ProjectMetadata metadata,
@@ -49,6 +50,10 @@ public sealed class ProjectCompilationState
                 Compilation = compilation;
                 FileSnapshots = fileSnapshots;
                 GameReferenceUsed = gameReferenceUsed;
+                ReferenceFingerprints = RoslynWorkspaceHost.CaptureReferenceFingerprints(
+                        metadata.ReferencePaths,
+                        replacedReferenceFileName
+                );
         }
 }
 
@@ -172,6 +177,10 @@ public sealed partial class RoslynWorkspaceHost
         )
         {
                 CaptureProjectFilesFingerprint(state.CsprojPath, state.AssetsPath, state.ProjectDirectory, map);
+                foreach (string referencePath in state.ReferenceFingerprints.Keys)
+                {
+                        map[referencePath] = GetFileFingerprint(referencePath);
+                }
         }
 
         public static void CaptureProjectFilesFingerprint(
@@ -299,6 +308,7 @@ public sealed partial class RoslynWorkspaceHost
                 state.Compilation = rebuilt.Compilation;
                 state.FileSnapshots = rebuilt.FileSnapshots;
                 state.GameReferenceUsed = rebuilt.GameReferenceUsed;
+                state.ReferenceFingerprints = rebuilt.ReferenceFingerprints;
         }
 
         public static bool ApplyIncrementalTreeDiff(
@@ -426,7 +436,40 @@ public sealed partial class RoslynWorkspaceHost
                 long csprojTicks = ProjectMetadataLoader.GetLastWriteTicksOrZero(state.CsprojPath);
                 long assetsTicks = ProjectMetadataLoader.GetLastWriteTicksOrZero(state.AssetsPath);
                 return csprojTicks == state.Metadata.CsprojLastWriteUtcTicks
-                        && assetsTicks == state.Metadata.AssetsLastWriteUtcTicks;
+                        && assetsTicks == state.Metadata.AssetsLastWriteUtcTicks
+                        && AreReferenceFingerprintsCurrent(state);
+        }
+
+        public static Dictionary<string, FileFingerprint> CaptureReferenceFingerprints(
+                IReadOnlyList<string> referencePaths,
+                string? replacedReferenceFileName
+        )
+        {
+                var fingerprints = new Dictionary<string, FileFingerprint>(StringComparer.Ordinal);
+                foreach (string path in referencePaths)
+                {
+                        if (ProjectMetadataLoader.IsReplacedReference(path, replacedReferenceFileName))
+                        {
+                                continue;
+                        }
+
+                        fingerprints[path] = GetFileFingerprint(path);
+                }
+
+                return fingerprints;
+        }
+
+        public static bool AreReferenceFingerprintsCurrent(ProjectCompilationState state)
+        {
+                foreach (KeyValuePair<string, FileFingerprint> pair in state.ReferenceFingerprints)
+                {
+                        if (GetFileFingerprint(pair.Key) != pair.Value)
+                        {
+                                return false;
+                        }
+                }
+
+                return true;
         }
 
         public static List<string> ComputeDesiredCompileFiles(ProjectCompilationState state)

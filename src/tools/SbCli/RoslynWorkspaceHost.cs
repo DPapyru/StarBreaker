@@ -19,6 +19,8 @@ public enum QueryScope
 
 public sealed record LoadedProject(string Name, CSharpCompilation Compilation);
 
+public sealed record CachedMetadataReference(FileFingerprint Fingerprint, MetadataReference Reference);
+
 public sealed partial class RoslynWorkspaceHost
 {
         public const string GameProjectRelativePath = "src/game/StarBreaker.csproj";
@@ -31,7 +33,7 @@ public sealed partial class RoslynWorkspaceHost
 
         public string RepoRoot { get; }
         public bool _isInMemory;
-        public Dictionary<string, MetadataReference> _referenceCache = new(StringComparer.Ordinal);
+        public Dictionary<string, CachedMetadataReference> _referenceCache = new(StringComparer.Ordinal);
         public CSharpCompilation? _gameCompilation;
         public CSharpCompilation? _testsCompilation;
         public ProjectCompilationState? _gameState;
@@ -226,7 +228,7 @@ public sealed partial class RoslynWorkspaceHost
 
         public static CSharpCompilation BuildCompilationFromMetadata(
                 ProjectMetadata metadata,
-                Dictionary<string, MetadataReference> referenceCache,
+                Dictionary<string, CachedMetadataReference> referenceCache,
                 MetadataReference? gameReferenceOverride
         )
         {
@@ -260,7 +262,7 @@ public sealed partial class RoslynWorkspaceHost
 
         public static List<MetadataReference> BuildMetadataReferences(
                 List<string> referencePaths,
-                Dictionary<string, MetadataReference> referenceCache,
+                Dictionary<string, CachedMetadataReference> referenceCache,
                 MetadataReference? gameReferenceOverride
         )
         {
@@ -291,16 +293,20 @@ public sealed partial class RoslynWorkspaceHost
 
         public static MetadataReference GetOrCreateMetadataReference(
                 string path,
-                Dictionary<string, MetadataReference> referenceCache
+                Dictionary<string, CachedMetadataReference> referenceCache
         )
         {
-                if (!referenceCache.TryGetValue(path, out MetadataReference? reference))
+                FileFingerprint current = GetFileFingerprint(path);
+                if (!referenceCache.TryGetValue(path, out CachedMetadataReference? cached)
+                        || cached.Fingerprint != current)
                 {
-                        reference = MetadataReference.CreateFromFile(path);
-                        referenceCache[path] = reference;
+                        using FileStream stream = File.OpenRead(path);
+                        MetadataReference reference = MetadataReference.CreateFromStream(stream, filePath: path);
+                        cached = new CachedMetadataReference(current, reference);
+                        referenceCache[path] = cached;
                 }
 
-                return reference;
+                return cached.Reference;
         }
 
         public static CSharpCompilationOptions BuildCompilationOptions(ProjectMetadata metadata)
