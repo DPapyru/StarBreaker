@@ -15,12 +15,18 @@ public sealed partial class EntityInputComponent
                 int? minDegreesOverride = null
         )
         {
-                if (!TryValidateSpinParameters(turns, maxWindowSeconds, bufferSeconds, minDegreesOverride, out int requiredDegrees))
+                if (turns <= 0 || !AreTimingWindowsValid(maxWindowSeconds, bufferSeconds) || _historyCount == 0)
                 {
                         return InputMatchResult.None;
                 }
 
-                int anchorOffset = FindSpinAnchorOffset(triggerAction, bufferSeconds);
+                int requiredDegrees = minDegreesOverride ?? (360 * (turns - 1) + 270);
+                if (requiredDegrees <= 0)
+                {
+                        return InputMatchResult.None;
+                }
+
+                int anchorOffset = FindAnchorOffset(triggerAction, bufferSeconds);
                 if (anchorOffset < 0)
                 {
                         return InputMatchResult.None;
@@ -49,7 +55,12 @@ public sealed partial class EntityInputComponent
                         return InputMatchResult.None;
                 }
 
-                int anchorOffset = FindSequenceAnchorOffset(steps[^1], triggerAction, bufferSeconds, allowDiagonalTolerance);
+                int anchorOffset = FindAnchorOffset(
+                        triggerAction,
+                        bufferSeconds,
+                        relativeDirection: steps[^1],
+                        allowDiagonalTolerance: allowDiagonalTolerance
+                );
                 if (anchorOffset < 0)
                 {
                         return InputMatchResult.None;
@@ -57,7 +68,7 @@ public sealed partial class EntityInputComponent
 
                 InputFrameRecord anchorRecord = GetHistoryRecord(anchorOffset);
                 float minTime = anchorRecord.Time - maxWindowSeconds - BufferTimeEpsilon;
-                if (!MatchesRelativeSequenceBackward(anchorOffset, minTime, steps, allowDiagonalTolerance))
+                if (!MatchesSequenceBackward(anchorOffset, minTime, steps, InputDirection8.Neutral, allowDiagonalTolerance))
                 {
                         return InputMatchResult.None;
                 }
@@ -79,7 +90,12 @@ public sealed partial class EntityInputComponent
                         return InputMatchResult.None;
                 }
 
-                int anchorOffset = FindWorldDirectionAnchorOffset(worldDirection, bufferSeconds, allowDiagonalTolerance);
+                int anchorOffset = FindAnchorOffset(
+                        EntityActionIntent.None,
+                        bufferSeconds,
+                        worldDirection: worldDirection,
+                        allowDiagonalTolerance: allowDiagonalTolerance
+                );
                 if (anchorOffset < 0)
                 {
                         return InputMatchResult.None;
@@ -87,12 +103,17 @@ public sealed partial class EntityInputComponent
 
                 InputFrameRecord anchorRecord = GetHistoryRecord(anchorOffset);
                 float minTime = anchorRecord.Time - maxWindowSeconds - BufferTimeEpsilon;
-                if (!HasPriorWorldTapWithBounce(anchorOffset, minTime, worldDirection, allowDiagonalTolerance))
+                if (!MatchesSequenceBackward(
+                        anchorOffset,
+                        minTime,
+                        ReadOnlySpan<RelativeInputDirection>.Empty,
+                        worldDirection,
+                        allowDiagonalTolerance))
                 {
                         return InputMatchResult.None;
                 }
 
-                return new InputMatchResult(true, anchorRecord.SequenceId, 0u, anchorRecord.Time);
+                return CreateMatchResult(in anchorRecord, EntityActionIntent.None);
         }
 
         public InputMatchResult MatchesHoldAndTrigger(
@@ -100,15 +121,8 @@ public sealed partial class EntityInputComponent
                 float minHoldSeconds,
                 EntityActionIntent triggerAction,
                 float bufferSeconds = DefaultBufferSeconds
-        )
-        {
-                return MatchesHoldAndTrigger(
-                        CreateHoldTarget(heldAction),
-                        minHoldSeconds,
-                        triggerAction,
-                        bufferSeconds
-                );
-        }
+        ) =>
+                MatchesHoldAndTrigger(CreateHoldTarget(heldAction), minHoldSeconds, triggerAction, bufferSeconds);
 
         public InputMatchResult MatchesHoldAndTrigger(
                 InputHoldTarget heldTarget,
@@ -135,31 +149,11 @@ public sealed partial class EntityInputComponent
                 return CreateMatchResult(in anchorRecord, triggerAction);
         }
 
-        public static bool AreTimingWindowsValid(float primarySeconds, float bufferSeconds)
-        {
-                return float.IsFinite(primarySeconds)
+        public static bool AreTimingWindowsValid(float primarySeconds, float bufferSeconds) =>
+                float.IsFinite(primarySeconds)
                         && primarySeconds >= 0f
                         && float.IsFinite(bufferSeconds)
                         && bufferSeconds >= 0f;
-        }
-
-        public bool TryValidateSpinParameters(
-                int turns,
-                float maxWindowSeconds,
-                float bufferSeconds,
-                int? minDegreesOverride,
-                out int requiredDegrees
-        )
-        {
-                requiredDegrees = 0;
-                if (turns <= 0 || !AreTimingWindowsValid(maxWindowSeconds, bufferSeconds) || _historyCount == 0)
-                {
-                        return false;
-                }
-
-                requiredDegrees = minDegreesOverride ?? (360 * (turns - 1) + 270);
-                return requiredDegrees > 0;
-        }
 
         public static InputMatchResult CreateMatchResult(
                 in InputFrameRecord anchorRecord,
@@ -172,11 +166,12 @@ public sealed partial class EntityInputComponent
                 return new InputMatchResult(true, anchorRecord.SequenceId, triggerMask, anchorRecord.Time);
         }
 
-        public bool IsRecordWithinBuffer(in InputFrameRecord record, float bufferSeconds)
-        {
-                return record.SequenceId > _consumedSequenceId
+        public bool IsRecordWithinBuffer(in InputFrameRecord record, float bufferSeconds) =>
+                record.SequenceId > _consumedSequenceId
                         && _elapsedTime - record.Time <= bufferSeconds + BufferTimeEpsilon;
-        }
+
+        public bool IsRecordWithinWindow(in InputFrameRecord record, float minTime) =>
+                record.SequenceId > _consumedSequenceId && record.Time >= minTime;
 
         public int FindBufferedPressOffset(EntityActionIntent triggerAction, float bufferSeconds)
         {
@@ -203,35 +198,12 @@ public sealed partial class EntityInputComponent
                 return -1;
         }
 
-        public int FindSpinAnchorOffset(EntityActionIntent triggerAction, float bufferSeconds)
-        {
-                if (triggerAction != EntityActionIntent.None)
-                {
-                        return FindBufferedPressOffset(triggerAction, bufferSeconds);
-                }
-
-                for (int offset = _historyCount - 1; offset >= 0; --offset)
-                {
-                        InputFrameRecord record = GetHistoryRecord(offset);
-                        if (!IsRecordWithinBuffer(in record, bufferSeconds))
-                        {
-                                break;
-                        }
-
-                        if (record.WorldDirection != InputDirection8.Neutral)
-                        {
-                                return offset;
-                        }
-                }
-
-                return -1;
-        }
-
-        public int FindSequenceAnchorOffset(
-                RelativeInputDirection finalStep,
+        public int FindAnchorOffset(
                 EntityActionIntent triggerAction,
                 float bufferSeconds,
-                bool allowDiagonalTolerance
+                InputDirection8 worldDirection = InputDirection8.Neutral,
+                RelativeInputDirection? relativeDirection = null,
+                bool allowDiagonalTolerance = true
         )
         {
                 if (triggerAction != EntityActionIntent.None)
@@ -247,11 +219,7 @@ public sealed partial class EntityInputComponent
                                 break;
                         }
 
-                        if (InputDirectionHelper.MatchesRelative(
-                                record.WorldDirection,
-                                finalStep,
-                                record.FacingX,
-                                allowDiagonalTolerance))
+                        if (MatchesAnchorDirection(in record, worldDirection, relativeDirection, allowDiagonalTolerance))
                         {
                                 return offset;
                         }
@@ -260,27 +228,29 @@ public sealed partial class EntityInputComponent
                 return -1;
         }
 
-        public int FindWorldDirectionAnchorOffset(
+        public static bool MatchesAnchorDirection(
+                in InputFrameRecord record,
                 InputDirection8 worldDirection,
-                float bufferSeconds,
+                RelativeInputDirection? relativeDirection,
                 bool allowDiagonalTolerance
         )
         {
-                for (int offset = _historyCount - 1; offset >= 0; --offset)
+                if (relativeDirection is RelativeInputDirection targetRelative)
                 {
-                        InputFrameRecord record = GetHistoryRecord(offset);
-                        if (!IsRecordWithinBuffer(in record, bufferSeconds))
-                        {
-                                break;
-                        }
-
-                        if (MatchesWorldDirection(record.WorldDirection, worldDirection, allowDiagonalTolerance))
-                        {
-                                return offset;
-                        }
+                        return InputDirectionHelper.MatchesRelative(
+                                record.WorldDirection,
+                                targetRelative,
+                                record.FacingX,
+                                allowDiagonalTolerance
+                        );
                 }
 
-                return -1;
+                if (worldDirection != InputDirection8.Neutral)
+                {
+                        return MatchesWorldDirection(record.WorldDirection, worldDirection, allowDiagonalTolerance);
+                }
+
+                return record.WorldDirection != InputDirection8.Neutral;
         }
 
         public int FindWindowStartOffset(int anchorOffset, float minTime)
@@ -289,7 +259,7 @@ public sealed partial class EntityInputComponent
                 for (int offset = anchorOffset - 1; offset >= 0; --offset)
                 {
                         InputFrameRecord record = GetHistoryRecord(offset);
-                        if (record.SequenceId <= _consumedSequenceId || record.Time < minTime)
+                        if (!IsRecordWithinWindow(in record, minTime))
                         {
                                 break;
                         }
@@ -347,44 +317,45 @@ public sealed partial class EntityInputComponent
                 }
 
                 int stepSign = deltaSteps > 0 ? 1 : -1;
-                int stepDegrees = Math.Abs(deltaSteps) * 45;
                 if (runSign != 0 && stepSign != runSign)
                 {
-                        runSign = stepSign;
-                        accumulatedDegrees = stepDegrees;
-                        return accumulatedDegrees >= requiredDegrees;
+                        accumulatedDegrees = 0;
                 }
 
                 runSign = stepSign;
-                accumulatedDegrees += stepDegrees;
+                accumulatedDegrees += Math.Abs(deltaSteps) * 45;
                 return accumulatedDegrees >= requiredDegrees;
         }
 
-        public bool MatchesRelativeSequenceBackward(
+        public bool MatchesSequenceBackward(
                 int anchorOffset,
                 float minTime,
-                ReadOnlySpan<RelativeInputDirection> steps,
+                ReadOnlySpan<RelativeInputDirection> relativeSteps,
+                InputDirection8 worldDoubleTapDirection,
                 bool allowDiagonalTolerance
         )
         {
-                int stepIndex = steps.Length - 1;
+                int stepIndex = relativeSteps.IsEmpty ? 1 : relativeSteps.Length - 1;
                 bool needsBounce = false;
 
                 for (int offset = anchorOffset; offset >= 0; --offset)
                 {
                         InputFrameRecord record = GetHistoryRecord(offset);
-                        if (record.SequenceId <= _consumedSequenceId || record.Time < minTime)
+                        if (!IsRecordWithinWindow(in record, minTime))
                         {
                                 break;
                         }
 
-                        bool matchesCurrentStep = InputDirectionHelper.MatchesRelative(
-                                record.WorldDirection,
-                                steps[stepIndex],
-                                record.FacingX,
+                        bool matches = MatchesSequenceStep(
+                                in record,
+                                relativeSteps,
+                                stepIndex,
+                                worldDoubleTapDirection,
                                 allowDiagonalTolerance
                         );
-                        if (TryAdvanceSequenceStep(steps, ref stepIndex, ref needsBounce, matchesCurrentStep))
+                        bool bounceIfMatched = stepIndex > 0
+                                && (relativeSteps.IsEmpty || relativeSteps[stepIndex - 1] == relativeSteps[stepIndex]);
+                        if (TryAdvanceSequenceStep(ref stepIndex, ref needsBounce, matches, bounceIfMatched))
                         {
                                 return true;
                         }
@@ -393,11 +364,27 @@ public sealed partial class EntityInputComponent
                 return false;
         }
 
+        public static bool MatchesSequenceStep(
+                in InputFrameRecord record,
+                ReadOnlySpan<RelativeInputDirection> relativeSteps,
+                int stepIndex,
+                InputDirection8 worldDoubleTapDirection,
+                bool allowDiagonalTolerance
+        ) =>
+                relativeSteps.IsEmpty
+                        ? MatchesWorldDirection(record.WorldDirection, worldDoubleTapDirection, allowDiagonalTolerance)
+                        : InputDirectionHelper.MatchesRelative(
+                                record.WorldDirection,
+                                relativeSteps[stepIndex],
+                                record.FacingX,
+                                allowDiagonalTolerance
+                        );
+
         public static bool TryAdvanceSequenceStep(
-                ReadOnlySpan<RelativeInputDirection> steps,
                 ref int stepIndex,
                 ref bool needsBounce,
-                bool matchesCurrentStep
+                bool matchesCurrentStep,
+                bool requiresBounceAfterMatch
         )
         {
                 if (needsBounce)
@@ -415,46 +402,13 @@ public sealed partial class EntityInputComponent
                         return false;
                 }
 
-                int matchedIndex = stepIndex;
                 stepIndex--;
                 if (stepIndex < 0)
                 {
                         return true;
                 }
 
-                needsBounce = steps[stepIndex] == steps[matchedIndex];
-                return false;
-        }
-
-        public bool HasPriorWorldTapWithBounce(
-                int anchorOffset,
-                float minTime,
-                InputDirection8 worldDirection,
-                bool allowDiagonalTolerance
-        )
-        {
-                bool sawReleaseBounce = false;
-                for (int offset = anchorOffset - 1; offset >= 0; --offset)
-                {
-                        InputFrameRecord record = GetHistoryRecord(offset);
-                        if (record.SequenceId <= _consumedSequenceId || record.Time < minTime)
-                        {
-                                break;
-                        }
-
-                        bool matches = MatchesWorldDirection(record.WorldDirection, worldDirection, allowDiagonalTolerance);
-                        if (!matches)
-                        {
-                                sawReleaseBounce = true;
-                                continue;
-                        }
-
-                        if (sawReleaseBounce)
-                        {
-                                return true;
-                        }
-                }
-
+                needsBounce = requiresBounceAfterMatch;
                 return false;
         }
 
@@ -462,12 +416,10 @@ public sealed partial class EntityInputComponent
                 InputDirection8 recorded,
                 InputDirection8 target,
                 bool allowDiagonalTolerance
-        )
-        {
-                return allowDiagonalTolerance
+        ) =>
+                allowDiagonalTolerance
                         ? InputDirectionHelper.HasWorldDirectionComponent(recorded, target)
                         : recorded == target;
-        }
 
         public bool HasValidHoldAtRecord(InputHoldTarget heldTarget, float minHoldSeconds, int anchorOffset)
         {

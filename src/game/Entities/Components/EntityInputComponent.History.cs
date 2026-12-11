@@ -134,36 +134,22 @@ public sealed partial class EntityInputComponent
                 out InputMatchResult result
         )
         {
-                uint actionMask = (uint)action;
-                if (actionMask == 0u || !float.IsFinite(bufferSeconds) || bufferSeconds < 0f)
+                if ((uint)action == 0u || !AreTimingWindowsValid(0f, bufferSeconds))
                 {
                         result = InputMatchResult.None;
                         return false;
                 }
 
-                for (int offset = _historyCount - 1; offset >= 0; --offset)
+                int offset = FindBufferedPressOffset(action, bufferSeconds);
+                if (offset < 0)
                 {
-                        InputFrameRecord record = GetHistoryRecord(offset);
-                        if (record.SequenceId <= _consumedSequenceId)
-                        {
-                                break;
-                        }
-
-                        if (_elapsedTime - record.Time > bufferSeconds + BufferTimeEpsilon)
-                        {
-                                break;
-                        }
-
-                        uint matchedActions = record.PressedActions & actionMask;
-                        if (matchedActions != 0u)
-                        {
-                                result = new InputMatchResult(true, record.SequenceId, matchedActions, record.Time);
-                                return true;
-                        }
+                        result = InputMatchResult.None;
+                        return false;
                 }
 
-                result = InputMatchResult.None;
-                return false;
+                InputFrameRecord record = GetHistoryRecord(offset);
+                result = CreateMatchResult(in record, action);
+                return true;
         }
 
         public void Consume(InputMatchResult result)

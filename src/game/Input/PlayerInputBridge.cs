@@ -20,20 +20,14 @@ public static partial class PlayerInputBridge
                 };
         }
 
-        public static bool IsGameplayActionDown(GameSettings settings, BindableAction action)
-        {
-                return !IsBindingCapturedByUi(settings, action) && settings.IsActionDown(action);
-        }
+        public static bool IsGameplayActionDown(GameSettings settings, BindableAction action) =>
+                !IsBindingCapturedByUi(settings, action) && settings.IsActionDown(action);
 
-        public static bool IsGameplayActionPressed(GameSettings settings, BindableAction action)
-        {
-                return !IsBindingCapturedByUi(settings, action) && settings.IsActionPressed(action);
-        }
+        public static bool IsGameplayActionPressed(GameSettings settings, BindableAction action) =>
+                !IsBindingCapturedByUi(settings, action) && settings.IsActionPressed(action);
 
-        public static bool IsGameplayActionReleased(GameSettings settings, BindableAction action)
-        {
-                return !IsBindingCapturedByUi(settings, action) && settings.IsActionReleased(action);
-        }
+        public static bool IsGameplayActionReleased(GameSettings settings, BindableAction action) =>
+                !IsBindingCapturedByUi(settings, action) && settings.IsActionReleased(action);
 
         public static float ReadActionAxis(
                 GameSettings settings,
@@ -55,13 +49,11 @@ public static partial class PlayerInputBridge
                 return value;
         }
 
-        public static Vector2 ReadMoveAxis(GameSettings settings)
-        {
-                return new Vector2(
+        public static Vector2 ReadMoveAxis(GameSettings settings) =>
+                new(
                         ReadActionAxis(settings, BindableAction.MoveLeft, BindableAction.MoveRight),
                         ReadActionAxis(settings, BindableAction.MoveUp, BindableAction.MoveDown)
                 );
-        }
 
         public static uint SampleActions(GameSettings settings)
         {
@@ -105,10 +97,8 @@ public static partial class PlayerInputBridge
                 return InputDirectionHelper.NormalizeFacingX(currentFacingX);
         }
 
-        public static void SampleInto(GameSettings settings, EntityInputComponent input, float dt)
-        {
+        public static void SampleInto(GameSettings settings, EntityInputComponent input, float dt) =>
                 SampleInto(settings, input, dt, lockFacing: false);
-        }
 
         public static void SampleInto(
                 GameSettings settings,
