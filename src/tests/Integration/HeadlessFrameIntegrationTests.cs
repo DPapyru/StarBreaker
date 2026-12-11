@@ -197,7 +197,7 @@ public sealed class HeadlessFrameIntegrationTests : IDisposable
                                 TileColliderComponent tileCollider = entity.GetComponent<TileColliderComponent>();
                                 tileCollider.MoveAndCollide(entity, map, input.MoveIntent * 120f * dt);
 
-                                if (input.IsPressed(EntityActionIntent.Primary))
+                                if (input.IsPressed(EntityActionIntent.Attack))
                                 {
                                         EntitySystem.Spawn(
                                                 "slash",
@@ -251,7 +251,7 @@ public sealed class HeadlessFrameIntegrationTests : IDisposable
                 EntityInputComponent playerInput = player.GetComponent<EntityInputComponent>();
                 playerInput.BeginFrame();
                 playerInput.SetMoveIntent(new Vector2(1f, 0f));
-                playerInput.SetAction(EntityActionIntent.Primary, true);
+                playerInput.SetAction(EntityActionIntent.Attack, true);
 
                 EntitySystem.Update(0.1f);
                 Assert.Equal(new Vector2(32f, 20f), player.Position);

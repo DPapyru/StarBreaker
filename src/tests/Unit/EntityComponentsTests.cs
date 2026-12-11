@@ -34,22 +34,22 @@ public sealed class EntityComponentsTests
 
                 input.BeginFrame();
                 input.SetMoveIntent(new Vector2(3f, 4f));
-                input.SetAction(EntityActionIntent.Primary, true);
+                input.SetAction(EntityActionIntent.Attack, true);
 
                 Assert.Equal(1f, input.MoveIntent.Length(), 3);
-                Assert.True(input.IsPressed(EntityActionIntent.Primary));
-                Assert.True(input.IsHeld(EntityActionIntent.Primary));
-                Assert.False(input.IsReleased(EntityActionIntent.Primary));
+                Assert.True(input.IsPressed(EntityActionIntent.Attack));
+                Assert.True(input.IsHeld(EntityActionIntent.Attack));
+                Assert.False(input.IsReleased(EntityActionIntent.Attack));
 
                 input.BeginFrame();
-                input.SetAction(EntityActionIntent.Primary, true);
-                Assert.False(input.IsPressed(EntityActionIntent.Primary));
-                Assert.True(input.IsHeld(EntityActionIntent.Primary));
+                input.SetAction(EntityActionIntent.Attack, true);
+                Assert.False(input.IsPressed(EntityActionIntent.Attack));
+                Assert.True(input.IsHeld(EntityActionIntent.Attack));
 
                 input.BeginFrame();
-                input.SetAction(EntityActionIntent.Primary, false);
-                Assert.False(input.IsHeld(EntityActionIntent.Primary));
-                Assert.True(input.IsReleased(EntityActionIntent.Primary));
+                input.SetAction(EntityActionIntent.Attack, false);
+                Assert.False(input.IsHeld(EntityActionIntent.Attack));
+                Assert.True(input.IsReleased(EntityActionIntent.Attack));
         }
 
         /// <summary>

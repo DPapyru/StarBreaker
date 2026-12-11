@@ -322,8 +322,8 @@ public sealed class StarBreakerGame : Game
                         ReadActionAxis(BindableAction.MoveUp, BindableAction.MoveDown)
                 ));
                 input.SetAction(EntityActionIntent.Jump, IsGameplayActionDown(BindableAction.Jump));
-                input.SetAction(EntityActionIntent.Primary, IsGameplayActionDown(BindableAction.MousePrimary));
-                input.SetAction(EntityActionIntent.Secondary, IsGameplayActionDown(BindableAction.MouseSecondary));
+                input.SetAction(EntityActionIntent.Attack, IsGameplayActionDown(BindableAction.MousePrimary));
+                input.SetAction(EntityActionIntent.Attack2, IsGameplayActionDown(BindableAction.MouseSecondary));
 
                 entity.Position += input.MoveIntent * DemoEntitySpeed * dt;
 
