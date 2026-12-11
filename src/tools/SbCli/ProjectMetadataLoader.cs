@@ -129,9 +129,10 @@ public static class ProjectMetadataLoader
                         return null;
                 }
 
-                if (!AreScannedFilesCurrent(projectDir, metadata.ScannedProjectFiles))
+                bool filesChanged = !AreScannedFilesCurrent(projectDir, metadata.ScannedProjectFiles);
+                if (filesChanged)
                 {
-                        return null;
+                        ReconcileScannedCompileFiles(metadata, projectDir);
                 }
 
                 if (!AreFilesPresent(metadata.CompileFiles, metadata.ReferencePaths, replacedReferenceFileName))
@@ -139,7 +140,34 @@ public static class ProjectMetadataLoader
                         return null;
                 }
 
+                if (filesChanged)
+                {
+                        SaveCache(cachePath, metadata);
+                }
+
                 return metadata;
+        }
+
+        public static void ReconcileScannedCompileFiles(ProjectMetadata metadata, string projectDirectory)
+        {
+                ArgumentNullException.ThrowIfNull(metadata);
+                List<string> currentScanned = EnumerateProjectCsFiles(projectDirectory);
+                var oldScanned = new HashSet<string>(metadata.ScannedProjectFiles, StringComparer.Ordinal);
+                var merged = new List<string>(currentScanned);
+
+                foreach (string existing in metadata.CompileFiles)
+                {
+                        if (!oldScanned.Contains(existing) && File.Exists(existing))
+                        {
+                                merged.Add(existing);
+                        }
+                }
+
+                metadata.ScannedProjectFiles = currentScanned;
+                metadata.CompileFiles = merged
+                        .Distinct(StringComparer.Ordinal)
+                        .OrderBy(p => p, StringComparer.Ordinal)
+                        .ToList();
         }
 
         public static ProjectMetadata? DeserializeCache(string cachePath)

@@ -19,7 +19,7 @@ public enum QueryScope
 
 public sealed record LoadedProject(string Name, CSharpCompilation Compilation);
 
-public sealed class RoslynWorkspaceHost
+public sealed partial class RoslynWorkspaceHost
 {
         public const string GameProjectRelativePath = "src/game/StarBreaker.csproj";
         public const string TestsProjectRelativePath = "src/tests/StarBreaker.Tests.csproj";
@@ -34,6 +34,9 @@ public sealed class RoslynWorkspaceHost
         public Dictionary<string, MetadataReference> _referenceCache = new(StringComparer.Ordinal);
         public CSharpCompilation? _gameCompilation;
         public CSharpCompilation? _testsCompilation;
+        public ProjectCompilationState? _gameState;
+        public ProjectCompilationState? _testsState;
+        public long Revision { get; set; } = 1;
 
         public RoslynWorkspaceHost(
                 string repoRoot,
@@ -106,11 +109,13 @@ public sealed class RoslynWorkspaceHost
                         GameProjectRelativePath,
                         "game"
                 );
-                _gameCompilation = BuildCompilationFromMetadata(
+                _gameState = BuildProjectState(
                         metadata,
-                        _referenceCache,
+                        GameProjectRelativePath,
+                        replacedReferenceFileName: null,
                         gameReferenceOverride: null
                 );
+                _gameCompilation = _gameState.Compilation;
                 return _gameCompilation;
         }
 
@@ -121,18 +126,27 @@ public sealed class RoslynWorkspaceHost
                         return _testsCompilation;
                 }
 
+                string testsCsprojPath = Path.Combine(RepoRoot, TestsProjectRelativePath);
+                if (!File.Exists(testsCsprojPath))
+                {
+                        return null;
+                }
+
                 CSharpCompilation gameCompilation = GetGameCompilation();
+                MetadataReference gameReference = gameCompilation.ToMetadataReference();
                 ProjectMetadata metadata = ProjectMetadataLoader.LoadProjectMetadata(
                         RepoRoot,
                         TestsProjectRelativePath,
                         "tests",
                         GameAssemblyFileName
                 );
-                _testsCompilation = BuildCompilationFromMetadata(
+                _testsState = BuildProjectState(
                         metadata,
-                        _referenceCache,
-                        gameReferenceOverride: gameCompilation.ToMetadataReference()
+                        TestsProjectRelativePath,
+                        GameAssemblyFileName,
+                        gameReference
                 );
+                _testsCompilation = _testsState.Compilation;
                 return _testsCompilation;
         }
 

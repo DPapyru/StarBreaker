@@ -31,6 +31,9 @@ if [ "$needs_build" -eq 1 ]; then
                 exit 1
         fi
         dll="$release_dll"
+        if [ "${1:-}" != "daemon" ] || [ "${2:-}" != "stop" ]; then
+                dotnet "$dll" daemon stop >/dev/null 2>&1 || true
+        fi
 fi
 
 exec dotnet "$dll" "$@"
