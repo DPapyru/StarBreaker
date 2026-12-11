@@ -316,20 +316,13 @@ public sealed class StarBreakerGame : Game
                 }
 
                 EntityInputComponent input = entity.GetComponent<EntityInputComponent>();
-                input.BeginFrame();
-                input.SetMoveIntent(new Vector2(
-                        ReadActionAxis(BindableAction.MoveLeft, BindableAction.MoveRight),
-                        ReadActionAxis(BindableAction.MoveUp, BindableAction.MoveDown)
-                ));
-                input.SetAction(EntityActionIntent.Jump, IsGameplayActionDown(BindableAction.Jump));
-                input.SetAction(EntityActionIntent.Primary, IsGameplayActionDown(BindableAction.MousePrimary));
-                input.SetAction(EntityActionIntent.Secondary, IsGameplayActionDown(BindableAction.MouseSecondary));
+                PlayerInputBridge.SampleInto(_settings, input, dt);
 
                 entity.Position += input.MoveIntent * DemoEntitySpeed * dt;
 
                 if (
                         !InputSystem.UiCapturedMouse
-                        && IsGameplayActionPressed(BindableAction.MousePrimary)
+                        && PlayerInputBridge.IsGameplayActionPressed(_settings, BindableAction.Attack)
                         && InputSystem.Pointer is Point pointer
                 )
                 {
@@ -343,42 +336,6 @@ public sealed class StarBreakerGame : Game
                 int maxWorldY = Math.Max(0, tileMap.Height * tileMap.TileSize - DemoEntitySize);
                 entity.Position.X = Math.Clamp(entity.Position.X, 0, maxWorldX);
                 entity.Position.Y = Math.Clamp(entity.Position.Y, 0, maxWorldY);
-        }
-
-        public bool IsBindingCapturedByUi(BindableAction action)
-        {
-                return _settings.GetBinding(action).Kind switch
-                {
-                        InputBindingKind.Keyboard => InputSystem.UiCapturedKeyboard,
-                        InputBindingKind.Mouse => InputSystem.UiCapturedMouse,
-                        _ => false,
-                };
-        }
-
-        public bool IsGameplayActionDown(BindableAction action)
-        {
-                return !IsBindingCapturedByUi(action) && _settings.IsActionDown(action);
-        }
-
-        public bool IsGameplayActionPressed(BindableAction action)
-        {
-                return !IsBindingCapturedByUi(action) && _settings.IsActionPressed(action);
-        }
-
-        public float ReadActionAxis(BindableAction negativeAction, BindableAction positiveAction)
-        {
-                var value = 0f;
-                if (IsGameplayActionDown(negativeAction))
-                {
-                        value -= 1f;
-                }
-
-                if (IsGameplayActionDown(positiveAction))
-                {
-                        value += 1f;
-                }
-
-                return value;
         }
 
         public void UpdateCamera(Vector2 targetPos)

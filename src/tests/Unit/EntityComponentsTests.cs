@@ -34,22 +34,58 @@ public sealed class EntityComponentsTests
 
                 input.BeginFrame();
                 input.SetMoveIntent(new Vector2(3f, 4f));
-                input.SetAction(EntityActionIntent.Primary, true);
+                input.SetAction(EntityActionIntent.Attack, true);
 
                 Assert.Equal(1f, input.MoveIntent.Length(), 3);
-                Assert.True(input.IsPressed(EntityActionIntent.Primary));
-                Assert.True(input.IsHeld(EntityActionIntent.Primary));
-                Assert.False(input.IsReleased(EntityActionIntent.Primary));
+                Assert.True(input.IsPressed(EntityActionIntent.Attack));
+                Assert.True(input.IsHeld(EntityActionIntent.Attack));
+                Assert.False(input.IsReleased(EntityActionIntent.Attack));
 
                 input.BeginFrame();
-                input.SetAction(EntityActionIntent.Primary, true);
-                Assert.False(input.IsPressed(EntityActionIntent.Primary));
-                Assert.True(input.IsHeld(EntityActionIntent.Primary));
+                input.SetAction(EntityActionIntent.Attack, true);
+                Assert.False(input.IsPressed(EntityActionIntent.Attack));
+                Assert.True(input.IsHeld(EntityActionIntent.Attack));
 
                 input.BeginFrame();
-                input.SetAction(EntityActionIntent.Primary, false);
-                Assert.False(input.IsHeld(EntityActionIntent.Primary));
-                Assert.True(input.IsReleased(EntityActionIntent.Primary));
+                input.SetAction(EntityActionIntent.Attack, false);
+                Assert.False(input.IsHeld(EntityActionIntent.Attack));
+                Assert.True(input.IsReleased(EntityActionIntent.Attack));
+        }
+
+        /// <summary>
+        /// 验证手动调用 CommitFrame、SetFacingX、扩展动作槽位与 Reset 清空输入及历史状态的行为。
+        /// </summary>
+        [Fact]
+        public void EntityInput_CommitFrameAndResetUpdateFacingAndClearHistory()
+        {
+                var input = new EntityInputComponent();
+
+                input.BeginFrame();
+                input.SetMoveIntent(new Vector2(1f, 0f));
+                input.SetFacingX(-3);
+                input.SetAction(EntityActionIntent.Attack2, true);
+                input.SetAction(EntityActionIntent.SpecialAttack, true);
+                input.SetAction(EntityActionIntent.Interact, true);
+                input.CommitFrame(0.25f);
+
+                Assert.Equal(-1, input.FacingX);
+                Assert.Equal(Input.InputDirection8.E, input.CurrentWorldDirection);
+                Assert.Equal(0.25f, input.ElapsedTime, 3);
+                Assert.Equal(1, input.HistoryCount);
+                Assert.True(input.IsPressed(EntityActionIntent.Attack2));
+                Assert.True(input.IsHeld(EntityActionIntent.SpecialAttack));
+                Assert.True(input.IsHeld(EntityActionIntent.Interact));
+                Assert.Equal(0.25f, input.GetHoldDuration(EntityActionIntent.SpecialAttack), 3);
+
+                input.Reset();
+                Assert.Equal(1, input.FacingX);
+                Assert.Equal(Input.InputDirection8.Neutral, input.CurrentWorldDirection);
+                Assert.Equal(0f, input.ElapsedTime);
+                Assert.Equal(0L, input.ConsumedSequenceId);
+                Assert.Equal(0, input.HistoryCount);
+                Assert.Equal(0f, input.GetHoldDuration(EntityActionIntent.SpecialAttack));
+                Assert.Equal(0f, input.GetLastHoldDuration(EntityActionIntent.SpecialAttack));
+                Assert.False(input.HasBufferedPress(EntityActionIntent.Attack2));
         }
 
         /// <summary>
