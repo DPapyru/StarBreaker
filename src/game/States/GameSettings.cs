@@ -13,8 +13,9 @@ public enum BindableAction
         MoveLeft = 2,
         MoveRight = 3,
         Jump = 4,
-        MousePrimary = 5,
-        MouseSecondary = 6,
+        Attack = 5,
+        Attack2 = 6,
+        SpecialAttack = 7,
 }
 
 public enum InputBindingKind
@@ -139,8 +140,10 @@ public sealed class GameSettings
                         BindableAction.MoveLeft => InputBinding.FromKey(Keys.A),
                         BindableAction.MoveRight => InputBinding.FromKey(Keys.D),
                         BindableAction.Jump => InputBinding.FromKey(Keys.Space),
-                        BindableAction.MousePrimary => InputBinding.FromMouse(MouseButton.Left),
-                        BindableAction.MouseSecondary => InputBinding.FromMouse(MouseButton.Right),
+                        BindableAction.Attack => InputBinding.FromMouse(MouseButton.Left),
+                        BindableAction.Attack2 => InputBinding.FromMouse(MouseButton.Right),
+                        // TODO(#41): 待确定特殊攻击默认键位并接入动作系统
+                        BindableAction.SpecialAttack => InputBinding.None,
                         _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Unknown bindable action."),
                 };
         }
