@@ -37,18 +37,22 @@ public sealed class GameSettingsTests
                 Assert.True(settings.VSyncEnabled);
                 Assert.True(settings.FrameSkipEnabled);
 
+                Assert.Equal(8, GameSettings.AllActions.Length);
                 Assert.Equal(InputBinding.FromKey(Keys.W), settings.GetBinding(BindableAction.MoveUp));
                 Assert.Equal(InputBinding.FromKey(Keys.S), settings.GetBinding(BindableAction.MoveDown));
                 Assert.Equal(InputBinding.FromKey(Keys.A), settings.GetBinding(BindableAction.MoveLeft));
                 Assert.Equal(InputBinding.FromKey(Keys.D), settings.GetBinding(BindableAction.MoveRight));
                 Assert.Equal(InputBinding.FromKey(Keys.Space), settings.GetBinding(BindableAction.Jump));
-                Assert.Equal(InputBinding.FromMouse(MouseButton.Left), settings.GetBinding(BindableAction.MousePrimary));
-                Assert.Equal(InputBinding.FromMouse(MouseButton.Right), settings.GetBinding(BindableAction.MouseSecondary));
+                Assert.Equal(InputBinding.FromMouse(MouseButton.Left), settings.GetBinding(BindableAction.Attack));
+                Assert.Equal(InputBinding.FromMouse(MouseButton.Right), settings.GetBinding(BindableAction.Attack2));
+                Assert.Equal(InputBinding.None, settings.GetBinding(BindableAction.SpecialAttack));
+                Assert.True(settings.GetBinding(BindableAction.SpecialAttack).IsNone);
 
                 Assert.Equal("W", settings.GetBinding(BindableAction.MoveUp).ToDisplayString());
                 Assert.Equal("Space", settings.GetBinding(BindableAction.Jump).ToDisplayString());
-                Assert.Equal("MouseLeft", settings.GetBinding(BindableAction.MousePrimary).ToDisplayString());
-                Assert.Equal("MouseRight", settings.GetBinding(BindableAction.MouseSecondary).ToDisplayString());
+                Assert.Equal("MouseLeft", settings.GetBinding(BindableAction.Attack).ToDisplayString());
+                Assert.Equal("MouseRight", settings.GetBinding(BindableAction.Attack2).ToDisplayString());
+                Assert.Equal("None", settings.GetBinding(BindableAction.SpecialAttack).ToDisplayString());
                 Assert.Equal("None", InputBinding.None.ToDisplayString());
         }
 
@@ -134,16 +138,19 @@ public sealed class GameSettingsTests
                 Assert.Equal(InputBinding.None, settings.GetBinding(BindableAction.MoveUp));
                 Assert.True(settings.GetBinding(BindableAction.MoveUp).IsNone);
 
-                settings.BindMouseButton(BindableAction.MouseSecondary, MouseButton.Left);
-                Assert.Equal(InputBinding.FromMouse(MouseButton.Left), settings.GetBinding(BindableAction.MouseSecondary));
-                Assert.Equal(InputBinding.None, settings.GetBinding(BindableAction.MousePrimary));
+                settings.BindMouseButton(BindableAction.Attack2, MouseButton.Left);
+                Assert.Equal(InputBinding.FromMouse(MouseButton.Left), settings.GetBinding(BindableAction.Attack2));
+                Assert.Equal(InputBinding.None, settings.GetBinding(BindableAction.Attack));
 
                 settings.BindKey(BindableAction.Jump, Keys.W);
                 Assert.Equal(InputBinding.FromKey(Keys.W), settings.GetBinding(BindableAction.Jump));
 
-                settings.BindKey(BindableAction.MousePrimary, Keys.S);
-                Assert.Equal(InputBinding.FromKey(Keys.S), settings.GetBinding(BindableAction.MousePrimary));
+                settings.BindKey(BindableAction.Attack, Keys.S);
+                Assert.Equal(InputBinding.FromKey(Keys.S), settings.GetBinding(BindableAction.Attack));
                 Assert.Equal(InputBinding.None, settings.GetBinding(BindableAction.MoveDown));
+
+                settings.BindKey(BindableAction.SpecialAttack, Keys.Q);
+                Assert.Equal(InputBinding.FromKey(Keys.Q), settings.GetBinding(BindableAction.SpecialAttack));
 
                 settings.ClearBinding(BindableAction.Jump);
                 Assert.Equal(InputBinding.None, settings.GetBinding(BindableAction.Jump));
@@ -164,7 +171,8 @@ public sealed class GameSettingsTests
                 settings.VSyncEnabled = false;
                 settings.FrameSkipEnabled = false;
                 settings.BindKey(BindableAction.Jump, Keys.W);
-                settings.ClearBinding(BindableAction.MousePrimary);
+                settings.ClearBinding(BindableAction.Attack);
+                settings.BindKey(BindableAction.SpecialAttack, Keys.Q);
 
                 settings.ResetBindingsToDefaults();
                 Assert.Equal(30, settings.TargetFps);
@@ -172,7 +180,8 @@ public sealed class GameSettingsTests
                 Assert.False(settings.FrameSkipEnabled);
                 Assert.Equal(InputBinding.FromKey(Keys.W), settings.GetBinding(BindableAction.MoveUp));
                 Assert.Equal(InputBinding.FromKey(Keys.Space), settings.GetBinding(BindableAction.Jump));
-                Assert.Equal(InputBinding.FromMouse(MouseButton.Left), settings.GetBinding(BindableAction.MousePrimary));
+                Assert.Equal(InputBinding.FromMouse(MouseButton.Left), settings.GetBinding(BindableAction.Attack));
+                Assert.Equal(InputBinding.None, settings.GetBinding(BindableAction.SpecialAttack));
 
                 settings.BindKey(BindableAction.MoveRight, Keys.E);
                 settings.ResetToDefaults();
@@ -232,21 +241,24 @@ public sealed class GameSettingsTests
                 Assert.True(settings.IsActionDown(BindableAction.Jump));
                 Assert.True(settings.IsActionPressed(BindableAction.Jump));
                 Assert.False(settings.IsActionReleased(BindableAction.Jump));
-                Assert.True(settings.IsActionDown(BindableAction.MousePrimary));
-                Assert.False(settings.IsActionPressed(BindableAction.MousePrimary));
+                Assert.True(settings.IsActionDown(BindableAction.Attack));
+                Assert.False(settings.IsActionPressed(BindableAction.Attack));
+                Assert.False(settings.IsActionDown(BindableAction.SpecialAttack));
+                Assert.False(settings.IsActionPressed(BindableAction.SpecialAttack));
+                Assert.False(settings.IsActionReleased(BindableAction.SpecialAttack));
 
                 InputSystem.Update(true, viewport, new KeyboardState(Keys.W), releasedMouse);
                 Assert.True(settings.IsActionDown(BindableAction.Jump));
                 Assert.False(settings.IsActionPressed(BindableAction.Jump));
                 Assert.False(settings.IsActionReleased(BindableAction.Jump));
-                Assert.False(settings.IsActionDown(BindableAction.MousePrimary));
-                Assert.True(settings.IsActionReleased(BindableAction.MousePrimary));
+                Assert.False(settings.IsActionDown(BindableAction.Attack));
+                Assert.True(settings.IsActionReleased(BindableAction.Attack));
 
                 InputSystem.Update(true, viewport, new KeyboardState(), leftPressedMouse);
                 Assert.False(settings.IsActionDown(BindableAction.Jump));
                 Assert.True(settings.IsActionReleased(BindableAction.Jump));
-                Assert.True(settings.IsActionDown(BindableAction.MousePrimary));
-                Assert.True(settings.IsActionPressed(BindableAction.MousePrimary));
+                Assert.True(settings.IsActionDown(BindableAction.Attack));
+                Assert.True(settings.IsActionPressed(BindableAction.Attack));
 
                 settings.BindMouseButton(BindableAction.MoveRight, MouseButton.Right);
                 var rightPressedMouse = new MouseState(
@@ -262,8 +274,8 @@ public sealed class GameSettingsTests
                 InputSystem.Update(true, viewport, new KeyboardState(), rightPressedMouse);
                 Assert.True(settings.IsActionPressed(BindableAction.MoveRight));
                 Assert.True(settings.IsActionDown(BindableAction.MoveRight));
-                Assert.False(settings.IsActionDown(BindableAction.MouseSecondary));
-                Assert.False(settings.IsActionPressed(BindableAction.MouseSecondary));
-                Assert.False(settings.IsActionReleased(BindableAction.MouseSecondary));
+                Assert.False(settings.IsActionDown(BindableAction.Attack2));
+                Assert.False(settings.IsActionPressed(BindableAction.Attack2));
+                Assert.False(settings.IsActionReleased(BindableAction.Attack2));
         }
 }

@@ -246,7 +246,9 @@ public sealed class SystemFontRendererTests : IDisposable
                 Assert.True(SystemFontRenderer.HasAllGlyphs(font, "VSync:ON"));
                 Assert.True(SystemFontRenderer.HasAllGlyphs(font, "FrameSkip:ON"));
                 Assert.True(SystemFontRenderer.HasAllGlyphs(font, "MoveUp:W"));
-                Assert.True(SystemFontRenderer.HasAllGlyphs(font, "MouseSecondary:MouseRight"));
+                Assert.True(SystemFontRenderer.HasAllGlyphs(font, "Attack:MouseLeft"));
+                Assert.True(SystemFontRenderer.HasAllGlyphs(font, "Attack2:MouseRight"));
+                Assert.True(SystemFontRenderer.HasAllGlyphs(font, "SpecialAttack:None"));
                 Assert.True(SystemFontRenderer.HasAllGlyphs(font, "游戏开始(Start)"));
                 Assert.True(SystemFontRenderer.HasAllGlyphs(font, "设置(Settings)"));
                 Assert.True(SystemFontRenderer.HasAllGlyphs(font, "重置默认(Reset)"));
