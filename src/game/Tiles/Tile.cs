@@ -4,19 +4,15 @@ using System.Runtime.InteropServices;
 
 namespace StarBreaker.Tiles;
 
-[StructLayout(LayoutKind.Sequential, Pack = 4)]
+[StructLayout(LayoutKind.Sequential, Pack = 2)]
 public struct Tile
 {
-        public int Id;
-        public int X;
-        public int Y;
-        public int Z;
+        public short Id;
+        public short Z;
 
-        public Tile(int id, int x, int y, int z)
+        public Tile(short id, short z)
         {
                 Id = id;
-                X = x;
-                Y = y;
                 Z = z;
         }
 }

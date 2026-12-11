@@ -8,3 +8,5 @@
 /src/tests/TestResults/
 /.github/tools/ComplexityCheck/bin/
 /.github/tools/ComplexityCheck/obj/
+/src/tools/*/bin/
+/src/tools/*/obj/

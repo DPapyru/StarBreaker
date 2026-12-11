@@ -137,13 +137,289 @@ public sealed class UiTests
                 Assert.Equal("A", buffer.ToString());
         }
 
+        /// <summary>
+        /// 验证动态文本标签与带文字按钮在字体为空或未就绪时可安全绘制与更新且不阻塞标签区域鼠标事件。
+        /// </summary>
+        [Fact]
+        public void Label_AndTextButton_WithNullOrUnreadyFontRenderer_DrawAndUpdateSafely()
+        {
+                var clicks = 0;
+                var staticClicks = 0;
+                var dynamicLabel = "FPS: 60";
+                var dynamicButton = "Jump: Space";
+                using var unreadyFont = new SystemFontRenderer();
+
+                var view = new UiView(
+                        UiControls.Panel(
+                                null!,
+                                new Rectangle(10, 10, 300, 160),
+                                Color.Black,
+                                UiControls.Label(
+                                        null,
+                                        new Rectangle(10, 10, 140, 24),
+                                        Color.White,
+                                        () => dynamicLabel
+                                ),
+                                UiControls.Label(
+                                        unreadyFont,
+                                        new Rectangle(10, 40, 140, 24),
+                                        Color.Yellow,
+                                        "Static Label",
+                                        centered: true
+                                ),
+                                UiControls.Button(
+                                        null,
+                                        new Rectangle(10, 72, 140, 32),
+                                        Color.SteelBlue,
+                                        () => clicks++,
+                                        null,
+                                        () => dynamicButton
+                                ),
+                                UiControls.Button(
+                                        null,
+                                        new Rectangle(10, 112, 140, 32),
+                                        Color.SlateGray,
+                                        () => staticClicks++,
+                                        unreadyFont,
+                                        "Reset",
+                                        Color.White
+                                )
+                        )
+                );
+
+                dynamicLabel = "FPS: 30";
+                dynamicButton = "Jump: J";
+                view.Draw(null!);
+                UiControls.DrawLabelText(null, new Rectangle(0, 0, 100, 20), unreadyFont, () => dynamicLabel, Color.White, SystemFontRenderer.DefaultFontSize, false);
+
+                StepFrame(view, 30, 25, ButtonState.Released);
+                StepFrame(view, 30, 25, ButtonState.Pressed);
+                StepFrame(view, 30, 25, ButtonState.Released);
+                Assert.False(InputSystem.UiCapturedMouse);
+                Assert.Equal(0, clicks);
+
+                StepFrame(view, 40, 90, ButtonState.Pressed);
+                Assert.True(InputSystem.UiCapturedMouse);
+                StepFrame(view, 40, 90, ButtonState.Released);
+                Assert.Equal(1, clicks);
+
+                StepFrame(view, 40, 130, ButtonState.Pressed);
+                StepFrame(view, 40, 130, ButtonState.Released);
+                Assert.Equal(1, staticClicks);
+        }
+
+        /// <summary>
+        /// 验证文本位置计算支持水平居中与左对齐垂直居中两种布局模式。
+        /// </summary>
+        [Fact]
+        public void CalculateTextPosition_AlignsCenteredAndLeftEdgeVerticallyCentered()
+        {
+                var bounds = new Rectangle(20, 40, 200, 40);
+                var textSize = new Vector2(80f, 20f);
+
+                Assert.Equal(
+                        new Vector2(80f, 50f),
+                        UiControls.CalculateTextPosition(bounds, textSize, centered: true)
+                );
+                Assert.Equal(
+                        new Vector2(20f, 50f),
+                        UiControls.CalculateTextPosition(bounds, textSize, centered: false)
+                );
+        }
+
+        /// <summary>
+        /// 验证由按钮点击进入原始按键捕获时不消费当帧点击、退出文本输入焦点并正确捕获键盘按键。
+        /// </summary>
+        [Fact]
+        public void RawInputCapture_EnteredFromButtonClick_ClearsTextFocusAndCapturesKey()
+        {
+                Keys? capturedKey = null;
+                MouseButton? capturedMouse = null;
+                var cancelled = 0;
+
+                UiView view = null!;
+                view = new UiView(
+                        UiControls.InputField(null!, new Rectangle(10, 10, 120, 30)),
+                        UiControls.Button(
+                                null,
+                                new Rectangle(10, 50, 120, 30),
+                                Color.SteelBlue,
+                                () => view.BeginRawInputCapture(
+                                        key => capturedKey = key,
+                                        mouse => capturedMouse = mouse,
+                                        () => cancelled++
+                                ),
+                                null,
+                                "Rebind"
+                        )
+                );
+
+                StepFrame(view, 25, 25, ButtonState.Released);
+                StepFrame(view, 25, 25, ButtonState.Pressed);
+                StepFrame(view, 25, 25, ButtonState.Released);
+                Assert.True(InputSystem.IsTextInputActive);
+
+                StepFrame(view, 25, 65, ButtonState.Pressed);
+                StepFrame(view, 25, 65, ButtonState.Released);
+
+                Assert.True(view.IsCapturingRawInput);
+                Assert.False(InputSystem.IsTextInputActive);
+                Assert.True(InputSystem.UiCapturedKeyboard);
+                Assert.True(InputSystem.UiCapturedMouse);
+                Assert.Null(capturedKey);
+                Assert.Null(capturedMouse);
+                Assert.Equal(0, cancelled);
+
+                StepFrame(view, 350, 250, ButtonState.Released, ButtonState.Released, Keys.J);
+                Assert.False(view.IsCapturingRawInput);
+                Assert.Equal(Keys.J, capturedKey);
+                Assert.Null(capturedMouse);
+                Assert.Equal(0, cancelled);
+                Assert.True(InputSystem.UiCapturedKeyboard);
+                Assert.True(InputSystem.UiCapturedMouse);
+
+                StepFrame(view, 350, 250, ButtonState.Released);
+                Assert.False(InputSystem.UiCapturedKeyboard);
+                Assert.False(InputSystem.UiCapturedMouse);
+        }
+
+        /// <summary>
+        /// 验证原始捕获模式忽略进入前已按住的按键，并可捕获左中右鼠标按键同时阻断底层按钮点击。
+        /// </summary>
+        [Fact]
+        public void RawInputCapture_IgnoresHeldKeysAndCapturesMouseWithoutClickingUnderlyingButton()
+        {
+                Keys? capturedKey = null;
+                MouseButton? capturedMouse = null;
+                var otherClicks = 0;
+
+                UiView view = null!;
+                view = new UiView(
+                        UiControls.Button(
+                                null,
+                                new Rectangle(10, 10, 100, 30),
+                                Color.SteelBlue,
+                                () => view.BeginRawInputCapture(
+                                        key => capturedKey = key,
+                                        mouse => capturedMouse = mouse
+                                ),
+                                null,
+                                "Bind"
+                        ),
+                        UiControls.Button(
+                                null,
+                                new Rectangle(10, 50, 100, 30),
+                                Color.SlateGray,
+                                () => otherClicks++,
+                                null,
+                                "Other"
+                        )
+                );
+
+                StepFrame(view, 30, 25, ButtonState.Released);
+                StepFrame(view, 30, 25, ButtonState.Pressed, ButtonState.Released, Keys.Space);
+                StepFrame(view, 30, 25, ButtonState.Released, ButtonState.Released, Keys.Space);
+                Assert.True(view.IsCapturingRawInput);
+
+                StepFrame(view, 30, 65, ButtonState.Released, ButtonState.Released, Keys.Space);
+                Assert.True(view.IsCapturingRawInput);
+                Assert.Null(capturedKey);
+
+                StepFrame(view, 30, 65, ButtonState.Pressed);
+                Assert.False(view.IsCapturingRawInput);
+                Assert.Equal(MouseButton.Left, capturedMouse);
+                Assert.Equal(0, otherClicks);
+                Assert.True(InputSystem.UiCapturedMouse);
+                Assert.True(InputSystem.UiCapturedKeyboard);
+
+                StepFrame(view, 30, 65, ButtonState.Released);
+                Assert.Equal(0, otherClicks);
+
+                capturedMouse = null;
+                StepFrame(view, 30, 25, ButtonState.Pressed);
+                StepFrame(view, 30, 25, ButtonState.Released);
+                StepFrame(view, 30, 65, ButtonState.Released, ButtonState.Pressed);
+                Assert.False(view.IsCapturingRawInput);
+                Assert.Equal(MouseButton.Right, capturedMouse);
+                Assert.Equal(0, otherClicks);
+
+                capturedMouse = null;
+                StepFrame(view, 30, 25, ButtonState.Pressed);
+                StepFrame(view, 30, 25, ButtonState.Released);
+                StepFrameWithMiddleButton(view, 30, 65, ButtonState.Pressed);
+                Assert.False(view.IsCapturingRawInput);
+                Assert.Equal(MouseButton.Middle, capturedMouse);
+                Assert.Equal(0, otherClicks);
+        }
+
+        /// <summary>
+        /// 验证原始按键捕获可通过 Escape 键或显式取消接口退出并仅触发取消回调。
+        /// </summary>
+        [Fact]
+        public void RawInputCapture_CancelledByEscapeOrCancelMethod_InvokesCancelWithoutBinding()
+        {
+                Keys? capturedKey = null;
+                MouseButton? capturedMouse = null;
+                var cancelled = 0;
+
+                var view = new UiView();
+                view.BeginRawInputCapture(
+                        key => capturedKey = key,
+                        mouse => capturedMouse = mouse,
+                        () => cancelled++
+                );
+
+                StepFrame(view, 200, 200, ButtonState.Released, ButtonState.Released, Keys.Escape);
+                Assert.False(view.IsCapturingRawInput);
+                Assert.Equal(1, cancelled);
+                Assert.Null(capturedKey);
+                Assert.Null(capturedMouse);
+                Assert.True(InputSystem.UiCapturedKeyboard);
+                Assert.True(InputSystem.UiCapturedMouse);
+
+                view.BeginRawInputCapture(
+                        key => capturedKey = key,
+                        mouse => capturedMouse = mouse,
+                        () => cancelled++
+                );
+                view.CancelRawInputCapture();
+                view.CancelRawInputCapture();
+                Assert.False(view.IsCapturingRawInput);
+                Assert.Equal(2, cancelled);
+                Assert.Null(capturedKey);
+                Assert.Null(capturedMouse);
+        }
+
         private static void StepFrame(UiView view, int x, int y, ButtonState left)
+        {
+                StepFrame(view, x, y, left, ButtonState.Released);
+        }
+
+        private static void StepFrame(
+                UiView view,
+                int x,
+                int y,
+                ButtonState left,
+                ButtonState right,
+                params Keys[] keys
+        )
+        {
+                InputSystem.Update(
+                        true,
+                        Viewport,
+                        new KeyboardState(keys),
+                        new MouseState(x, y, 0, left, ButtonState.Released, right, ButtonState.Released, ButtonState.Released)
+                );
+                view.Update();
+        }
+
+        private static void StepFrameWithMiddleButton(UiView view, int x, int y, ButtonState middle)
         {
                 InputSystem.Update(
                         true,
                         Viewport,
                         new KeyboardState(),
-                        new MouseState(x, y, 0, left, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released)
+                        new MouseState(x, y, 0, ButtonState.Released, middle, ButtonState.Released, ButtonState.Released, ButtonState.Released)
                 );
                 view.Update();
         }

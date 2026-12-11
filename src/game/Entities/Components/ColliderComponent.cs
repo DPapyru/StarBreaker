@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Xna.Framework;
 
 namespace StarBreaker.Entities.Components;
@@ -81,15 +82,30 @@ public sealed class ColliderComponent
                 return l1 < r2 && r1 > l2 && t1 < b2 && b1 > t2;
         }
 
-        public bool TryGetSeparation(Entity owner, Entity other, out Vector2 minimumTranslation)
+        public bool CanSeparateFrom(Entity owner, Entity other, [NotNullWhen(true)] out ColliderComponent? otherCollider)
         {
-                minimumTranslation = Vector2.Zero;
-                if (!other.Active || ReferenceEquals(owner, other) || !Enabled)
+                ArgumentNullException.ThrowIfNull(owner);
+                ArgumentNullException.ThrowIfNull(other);
+
+                if (IsTrigger || !Enabled || !other.Active || ReferenceEquals(owner, other))
                 {
+                        otherCollider = null;
                         return false;
                 }
 
-                if (!other.TryGetComponent(out ColliderComponent? otherCollider) || !MatchesTarget(otherCollider))
+                if (!other.TryGetComponent(out otherCollider) || otherCollider.IsTrigger || !MatchesTarget(otherCollider))
+                {
+                        otherCollider = null;
+                        return false;
+                }
+
+                return true;
+        }
+
+        public bool TryGetSeparation(Entity owner, Entity other, out Vector2 minimumTranslation)
+        {
+                minimumTranslation = Vector2.Zero;
+                if (!CanSeparateFrom(owner, other, out ColliderComponent? otherCollider))
                 {
                         return false;
                 }
