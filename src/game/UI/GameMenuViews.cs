@@ -115,9 +115,7 @@ public sealed class GameMenuViews
         public void UpdateActiveView()
         {
                 if (_stateManager.CurrentState != GameScreenState.Settings && _pendingRebindAction is not null)
-                {
                         CancelRebind();
-                }
 
                 GetView(_stateManager.CurrentState)?.Update();
         }
@@ -125,9 +123,7 @@ public sealed class GameMenuViews
         public void DrawActiveView(SpriteBatch? spriteBatch)
         {
                 if (spriteBatch is null || spriteBatch.IsDisposed)
-                {
                         return;
-                }
 
                 GetView(_stateManager.CurrentState)?.Draw(spriteBatch);
         }
@@ -204,9 +200,7 @@ public sealed class GameMenuViews
         public void CancelRebind()
         {
                 if (SettingsView.IsCapturingRawInput)
-                {
                         SettingsView.CancelRawInputCapture();
-                }
 
                 _pendingRebindAction = null;
         }

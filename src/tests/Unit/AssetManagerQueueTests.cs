@@ -245,9 +245,7 @@ public sealed class AssetManagerQueueTests : IDisposable
                 AssetManager.RegisterLoader<string>(ctx =>
                 {
                         if (ctx.Key == "data/broken" && failBrokenKey)
-                        {
                                 throw new InvalidDataException("corrupt asset payload");
-                        }
 
                         return $"ok:{ctx.Key}";
                 });

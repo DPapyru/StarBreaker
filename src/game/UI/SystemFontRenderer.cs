@@ -95,14 +95,10 @@ public sealed class SystemFontRenderer : IDisposable
         )
         {
                 if (graphicsDevice is null || graphicsDevice.IsDisposed)
-                {
                         return new SystemFontRenderer();
-                }
 
                 if (fontPathOverride is not null)
-                {
                         return TryCreateFromOverride(graphicsDevice, fontPathOverride);
-                }
 
                 List<LoadedFontEntry> entries = SelectStartupFonts();
                 return TryCreateFromEntries(graphicsDevice, entries) ?? new SystemFontRenderer();
@@ -164,9 +160,7 @@ public sealed class SystemFontRenderer : IDisposable
         )
         {
                 if (string.IsNullOrWhiteSpace(fontPathOverride) || !File.Exists(fontPathOverride))
-                {
                         return new SystemFontRenderer();
-                }
 
                 return TryLoadFont(graphicsDevice, fontPathOverride) ?? new SystemFontRenderer();
         }
@@ -175,9 +169,7 @@ public sealed class SystemFontRenderer : IDisposable
         {
                 byte[]? fontBytes = TryReadLoadableFontBytes(path);
                 if (fontBytes is null)
-                {
                         return null;
-                }
 
                 return TryCreateFromEntries(
                         graphicsDevice,
@@ -191,9 +183,7 @@ public sealed class SystemFontRenderer : IDisposable
         )
         {
                 if (entries.Count == 0)
-                {
                         return null;
-                }
 
                 FnaTexture2DManager? textureManager = null;
                 FontSystem? fontSystem = null;
@@ -264,9 +254,7 @@ public sealed class SystemFontRenderer : IDisposable
         {
                 var selectedSystem = new List<LoadedFontEntry>();
                 if (hasAscii && hasCjk)
-                {
                         return selectedSystem;
-                }
 
                 IEnumerable<string> fallbackCandidates = EnumerateSystemAndExtraCandidates(extraCandidates);
 
@@ -318,17 +306,13 @@ public sealed class SystemFontRenderer : IDisposable
                 foreach (LoadedFontEntry entry in systemEntries)
                 {
                         if (entry.SupportsAscii)
-                        {
                                 merged.Add(entry);
-                        }
                 }
 
                 foreach (LoadedFontEntry entry in systemEntries)
                 {
                         if (!entry.SupportsAscii)
-                        {
                                 merged.Add(entry);
-                        }
                 }
 
                 return merged;
@@ -348,9 +332,7 @@ public sealed class SystemFontRenderer : IDisposable
                 foreach (string candidate in candidates)
                 {
                         if (hasAscii && hasCjk)
-                        {
                                 break;
-                        }
 
                         if (
                                 IsDeferredTtcCandidate(candidate, deferTtcForAscii, hasAscii, hasCjk)
@@ -361,14 +343,10 @@ public sealed class SystemFontRenderer : IDisposable
                         }
 
                         if (TryLoadFontEntry(candidate, readAllBytes) is not LoadedFontEntry loaded)
-                        {
                                 continue;
-                        }
 
                         if (!NeedsEntryContribution(selected, loaded, hasAscii, hasCjk))
-                        {
                                 continue;
-                        }
 
                         selected.Add(loaded);
                         hasAscii |= loaded.SupportsAscii;
@@ -396,14 +374,10 @@ public sealed class SystemFontRenderer : IDisposable
         )
         {
                 if (string.IsNullOrWhiteSpace(candidate))
-                {
                         return true;
-                }
 
                 if (!exists(candidate))
-                {
                         return true;
-                }
 
                 return !seenPaths.Add(candidate);
         }
@@ -427,9 +401,7 @@ public sealed class SystemFontRenderer : IDisposable
         {
                 byte[]? fontBytes = TryReadLoadableFontBytes(path, readAllBytes);
                 if (fontBytes is null)
-                {
                         return null;
-                }
 
                 try
                 {
@@ -455,9 +427,7 @@ public sealed class SystemFontRenderer : IDisposable
                 {
                         Bounds bounds = font.TextBounds(ch.ToString(), System.Numerics.Vector2.Zero);
                         if (bounds.X2 <= bounds.X || bounds.Y2 <= bounds.Y)
-                        {
                                 return false;
-                        }
                 }
 
                 return true;
@@ -469,9 +439,7 @@ public sealed class SystemFontRenderer : IDisposable
         )
         {
                 if (string.IsNullOrWhiteSpace(path))
-                {
                         return null;
-                }
 
                 byte[] rawBytes;
                 try
@@ -484,9 +452,7 @@ public sealed class SystemFontRenderer : IDisposable
                 }
 
                 if (rawBytes.Length == 0)
-                {
                         return null;
-                }
 
                 return IsTrueTypeCollection(rawBytes)
                         ? ExtractTtcFont(rawBytes)
@@ -505,31 +471,23 @@ public sealed class SystemFontRenderer : IDisposable
         public static byte[]? ExtractTtcFont(byte[]? ttcBytes, int fontIndex = 0)
         {
                 if (ttcBytes is null || !IsTrueTypeCollection(ttcBytes))
-                {
                         return null;
-                }
 
                 uint numFonts = BinaryPrimitives.ReadUInt32BigEndian(ttcBytes.AsSpan(8, 4));
                 if ((uint)fontIndex >= numFonts || 16 + fontIndex * 4 > ttcBytes.Length)
-                {
                         return null;
-                }
 
                 uint rawHeaderOffset = BinaryPrimitives.ReadUInt32BigEndian(
                         ttcBytes.AsSpan(12 + fontIndex * 4, 4)
                 );
                 if (rawHeaderOffset > (uint)(ttcBytes.Length - 12))
-                {
                         return null;
-                }
 
                 int headerOffset = (int)rawHeaderOffset;
                 int numTables = BinaryPrimitives.ReadUInt16BigEndian(ttcBytes.AsSpan(headerOffset + 4, 2));
                 int totalSize = CalculateExtractedSfntSize(ttcBytes, headerOffset, numTables);
                 if (totalSize <= 0)
-                {
                         return null;
-                }
 
                 return CopyTtcTables(ttcBytes, headerOffset, numTables, totalSize);
         }
@@ -542,9 +500,7 @@ public sealed class SystemFontRenderer : IDisposable
         {
                 int directoryBytes = 12 + numTables * 16;
                 if (headerOffset + directoryBytes > ttcBytes.Length)
-                {
                         return -1;
-                }
 
                 long totalSize = directoryBytes;
                 for (int i = 0; i < numTables; ++i)
@@ -553,15 +509,11 @@ public sealed class SystemFontRenderer : IDisposable
                         uint srcOffset = BinaryPrimitives.ReadUInt32BigEndian(ttcBytes.AsSpan(entryPos + 8, 4));
                         uint length = BinaryPrimitives.ReadUInt32BigEndian(ttcBytes.AsSpan(entryPos + 12, 4));
                         if (srcOffset > (uint)ttcBytes.Length || length > (uint)ttcBytes.Length - srcOffset)
-                        {
                                 return -1;
-                        }
 
                         totalSize += (length + 3L) & ~3L;
                         if (totalSize > int.MaxValue)
-                        {
                                 return -1;
-                        }
                 }
 
                 return (int)totalSize;
@@ -602,9 +554,7 @@ public sealed class SystemFontRenderer : IDisposable
                 foreach (string candidate in EnumerateCandidatePaths(baseDir, extraCandidates))
                 {
                         if (!string.IsNullOrWhiteSpace(candidate) && exists(candidate))
-                        {
                                 return candidate;
-                        }
                 }
 
                 return null;
@@ -617,9 +567,7 @@ public sealed class SystemFontRenderer : IDisposable
         {
                 IEnumerable<string> raw = EnumerateLocalOverrideCandidates(baseDir);
                 if (extraCandidates is not null)
-                {
                         raw = raw.Concat(extraCandidates);
-                }
 
                 raw = raw.Concat(DefaultSystemFontCandidates);
                 return FilterUniqueCandidates(raw);
@@ -631,9 +579,7 @@ public sealed class SystemFontRenderer : IDisposable
                 foreach (string candidate in candidates)
                 {
                         if (!string.IsNullOrWhiteSpace(candidate) && seen.Add(candidate))
-                        {
                                 yield return candidate;
-                        }
                 }
         }
 
@@ -657,9 +603,7 @@ public sealed class SystemFontRenderer : IDisposable
                 }
 
                 if (!string.IsNullOrWhiteSpace(AssetManager.RootDirectory))
-                {
                         yield return AssetManager.RootDirectory;
-                }
 
                 foreach (string root in GetSearchBaseDirs(null))
                 {
@@ -689,9 +633,7 @@ public sealed class SystemFontRenderer : IDisposable
                 }
 
                 if (!Directory.Exists(directory))
-                {
                         yield break;
-                }
 
                 foreach (string file in GetSortedFontFiles(directory))
                 {
@@ -727,9 +669,7 @@ public sealed class SystemFontRenderer : IDisposable
         public static IEnumerable<string> GetSearchBaseDirs(string? baseDir)
         {
                 if (!string.IsNullOrWhiteSpace(baseDir))
-                {
                         return new[] { baseDir };
-                }
 
                 return new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory };
         }
@@ -737,9 +677,7 @@ public sealed class SystemFontRenderer : IDisposable
         public Vector2 MeasureText(string? text, float fontSize = DefaultFontSize)
         {
                 if (!IsReady || string.IsNullOrEmpty(text) || !IsValidFontSize(fontSize))
-                {
                         return Vector2.Zero;
-                }
 
                 DynamicSpriteFont font = _fontSystem!.GetFont(fontSize);
                 System.Numerics.Vector2 size = font.MeasureString(text);
@@ -755,14 +693,10 @@ public sealed class SystemFontRenderer : IDisposable
         )
         {
                 if (!IsReady || spriteBatch is null || spriteBatch.IsDisposed)
-                {
                         return;
-                }
 
                 if (string.IsNullOrEmpty(text) || !IsValidFontSize(fontSize))
-                {
                         return;
-                }
 
                 DynamicSpriteFont font = _fontSystem!.GetFont(fontSize);
                 _renderer!.ActiveSpriteBatch = spriteBatch;
@@ -787,9 +721,7 @@ public sealed class SystemFontRenderer : IDisposable
         public void Dispose()
         {
                 if (_disposed)
-                {
                         return;
-                }
 
                 _disposed = true;
                 _fontSystem?.Dispose();
@@ -822,9 +754,7 @@ public sealed class SystemFontRenderer : IDisposable
                 public System.Drawing.Point GetTextureSize(object texture)
                 {
                         if (texture is Texture2D xnaTexture)
-                        {
                                 return new System.Drawing.Point(xnaTexture.Width, xnaTexture.Height);
-                        }
 
                         return System.Drawing.Point.Empty;
                 }
@@ -836,20 +766,14 @@ public sealed class SystemFontRenderer : IDisposable
                 )
                 {
                         if (texture is not Texture2D xnaTexture || xnaTexture.IsDisposed || data is null)
-                        {
                                 return;
-                        }
 
                         if (bounds.Width <= 0 || bounds.Height <= 0)
-                        {
                                 return;
-                        }
 
                         int byteCount = bounds.Width * bounds.Height * 4;
                         if (data.Length < byteCount)
-                        {
                                 return;
-                        }
 
                         var targetBounds = new Rectangle(
                                 bounds.X,
@@ -865,9 +789,7 @@ public sealed class SystemFontRenderer : IDisposable
                         foreach (Texture2D texture in _textures)
                         {
                                 if (!texture.IsDisposed)
-                                {
                                         texture.Dispose();
-                                }
                         }
 
                         _textures.Clear();

@@ -58,9 +58,7 @@ public static class DaemonProtocol
         public static string ResolveSocketPath(string repoRoot, string? socketOverride)
         {
                 if (!string.IsNullOrWhiteSpace(socketOverride))
-                {
                         return Path.GetFullPath(socketOverride);
-                }
 
                 return GetDefaultSocketPath(repoRoot);
         }
@@ -81,9 +79,7 @@ public static class DaemonProtocol
         public static T? Deserialize<T>(string jsonLine)
         {
                 if (string.IsNullOrWhiteSpace(jsonLine))
-                {
                         return default;
-                }
 
                 return JsonSerializer.Deserialize<T>(jsonLine, JsonOptions);
         }
@@ -93,9 +89,7 @@ public static class DaemonProtocol
                 try
                 {
                         if (File.Exists(path))
-                        {
                                 File.Delete(path);
-                        }
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {

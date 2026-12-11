@@ -25,9 +25,7 @@ public sealed class ColliderComponent
         )
         {
                 if (size.X <= 0f || size.Y <= 0f)
-                {
                         throw new ArgumentOutOfRangeException(nameof(size));
-                }
 
                 Size = size;
                 Offset = offset;
@@ -63,14 +61,10 @@ public sealed class ColliderComponent
                 ArgumentNullException.ThrowIfNull(other);
 
                 if (!Enabled || !other.Active || ReferenceEquals(owner, other))
-                {
                         return false;
-                }
 
                 if (!other.TryGetComponent(out ColliderComponent? otherCollider) || !MatchesTarget(otherCollider))
-                {
                         return false;
-                }
 
                 return IntersectsBounds(owner, other, otherCollider);
         }
@@ -106,18 +100,14 @@ public sealed class ColliderComponent
         {
                 minimumTranslation = Vector2.Zero;
                 if (!CanSeparateFrom(owner, other, out ColliderComponent? otherCollider))
-                {
                         return false;
-                }
 
                 GetWorldBounds(owner, out float l1, out float t1, out float r1, out float b1);
                 otherCollider.GetWorldBounds(other, out float l2, out float t2, out float r2, out float b2);
                 float overlapX = MathF.Min(r1, r2) - MathF.Max(l1, l2);
                 float overlapY = MathF.Min(b1, b2) - MathF.Max(t1, t2);
                 if (overlapX <= 0f || overlapY <= 0f)
-                {
                         return false;
-                }
 
                 minimumTranslation = ComputeSeparationVector(l1 + r1, l2 + r2, t1 + b1, t2 + b2, overlapX, overlapY);
                 return true;
@@ -130,18 +120,14 @@ public sealed class ColliderComponent
 
                 results.Clear();
                 if (!Enabled)
-                {
                         return 0;
-                }
 
                 ReadOnlySpan<Entity> active = EntitySystem.ActiveEntities;
                 for (int i = 0; i < active.Length; ++i)
                 {
                         Entity candidate = active[i];
                         if (Overlaps(owner, candidate))
-                        {
                                 results.Add(candidate);
-                        }
                 }
 
                 return results.Count;
@@ -151,18 +137,14 @@ public sealed class ColliderComponent
         {
                 ArgumentNullException.ThrowIfNull(owner);
                 if (!Enabled)
-                {
                         return null;
-                }
 
                 ReadOnlySpan<Entity> active = EntitySystem.ActiveEntities;
                 for (int i = 0; i < active.Length; ++i)
                 {
                         Entity candidate = active[i];
                         if (Overlaps(owner, candidate))
-                        {
                                 return candidate;
-                        }
                 }
 
                 return null;
@@ -178,9 +160,7 @@ public sealed class ColliderComponent
         )
         {
                 if (overlapX < overlapY)
-                {
                         return new Vector2(twiceCenterX1 < twiceCenterX2 ? -overlapX : overlapX, 0f);
-                }
 
                 return new Vector2(0f, twiceCenterY1 < twiceCenterY2 ? -overlapY : overlapY);
         }

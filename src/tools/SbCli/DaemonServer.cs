@@ -95,19 +95,13 @@ public sealed class DaemonServer : IDisposable
         {
                 string? directory = Path.GetDirectoryName(SocketPath);
                 if (!string.IsNullOrWhiteSpace(directory))
-                {
                         Directory.CreateDirectory(directory);
-                }
 
                 if (!File.Exists(SocketPath))
-                {
                         return;
-                }
 
                 if (DaemonClient.TryConnectBriefly(SocketPath))
-                {
                         throw new InvalidOperationException($"Daemon socket is already active: {SocketPath}");
-                }
 
                 DaemonProtocol.TryDeleteFileQuietly(SocketPath);
                 DaemonProtocol.TryDeleteFileQuietly(PidFilePath);
@@ -130,9 +124,7 @@ public sealed class DaemonServer : IDisposable
                 {
                         Socket? client = await TryAcceptClientAsync(listener, shutdownCts.Token).ConfigureAwait(false);
                         if (client is null)
-                        {
                                 break;
-                        }
 
                         _ = Task.Run(() => HandleClientAsync(client, shutdownCts));
                 }
@@ -166,9 +158,7 @@ public sealed class DaemonServer : IDisposable
                         string? line = await reader.ReadLineAsync().ConfigureAwait(false);
                         DaemonRequest? request = TryDeserializeRequest(line);
                         if (request is null)
-                        {
                                 return;
-                        }
 
                         (DaemonResponse response, bool stopRequested) = await DispatchRequestAsync(request)
                                 .ConfigureAwait(false);
@@ -182,18 +172,14 @@ public sealed class DaemonServer : IDisposable
                 finally
                 {
                         if (shouldStop)
-                        {
                                 shutdownCts.Cancel();
-                        }
                 }
         }
 
         public static DaemonRequest? TryDeserializeRequest(string? line)
         {
                 if (string.IsNullOrWhiteSpace(line))
-                {
                         return null;
-                }
 
                 try
                 {
@@ -208,9 +194,7 @@ public sealed class DaemonServer : IDisposable
         public async Task<(DaemonResponse Response, bool ShouldStop)> DispatchRequestAsync(DaemonRequest request)
         {
                 if (string.Equals(request.Action, "status", StringComparison.OrdinalIgnoreCase))
-                {
                         return (BuildStatusResponse(), false);
-                }
 
                 if (string.Equals(request.Action, "stop", StringComparison.OrdinalIgnoreCase))
                 {
@@ -303,9 +287,7 @@ public sealed class DaemonServer : IDisposable
 
                 string outputText = stdout.ToString();
                 if (isStale)
-                {
                         outputText = "[stale]\n" + outputText;
-                }
 
                 return new DaemonResponse
                 {
@@ -346,9 +328,7 @@ public sealed class DaemonServer : IDisposable
         public bool IsIdleExpired()
         {
                 if (Volatile.Read(ref _activeRequests) > 0)
-                {
                         return false;
-                }
 
                 long lastTicks = Interlocked.Read(ref _lastActivityUtcTicks);
                 long elapsedTicks = DateTime.UtcNow.Ticks - lastTicks;
@@ -399,9 +379,7 @@ public sealed class DaemonServer : IDisposable
         {
                 var registrations = new List<IDisposable>();
                 if (OperatingSystem.IsWindows())
-                {
                         return registrations;
-                }
 
                 registrations.Add(
                         PosixSignalRegistration.Create(

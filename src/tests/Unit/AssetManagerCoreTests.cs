@@ -257,9 +257,7 @@ public sealed class AssetManagerCoreTests : IDisposable
                 AssetManager.RegisterLoader<string>(_ =>
                 {
                         if (shouldFail)
-                        {
                                 throw new IOException("first attempt failed");
-                        }
 
                         return "recovered";
                 });
@@ -492,15 +490,11 @@ public sealed class AssetManagerCoreTests : IDisposable
                 finally
                 {
                         if (Directory.Exists(tempRoot))
-                        {
                                 Directory.Delete(tempRoot, recursive: true);
-                        }
 
                         string? isolatedParent = Directory.GetParent(isolatedDir)?.FullName;
                         if (isolatedParent is not null && Directory.Exists(isolatedParent))
-                        {
                                 Directory.Delete(isolatedParent, recursive: true);
-                        }
                 }
         }
 }

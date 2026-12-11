@@ -50,9 +50,7 @@ public sealed class GameStateManager
         public bool OpenSettings()
         {
                 if (_currentState != GameScreenState.StartupMenu)
-                {
                         return false;
-                }
 
                 _currentState = GameScreenState.Settings;
                 return true;
@@ -61,9 +59,7 @@ public sealed class GameStateManager
         public bool BackToStartupMenu()
         {
                 if (_currentState != GameScreenState.Settings)
-                {
                         return false;
-                }
 
                 _currentState = GameScreenState.StartupMenu;
                 return true;
@@ -79,9 +75,7 @@ public sealed class GameStateManager
         {
                 ArgumentNullException.ThrowIfNull(tasks);
                 if (_currentState != GameScreenState.StartupMenu)
-                {
                         return false;
-                }
 
                 List<LoadingTask> validatedTasks = ValidateTasks(tasks);
                 _loadingTasks.Clear();
@@ -97,9 +91,7 @@ public sealed class GameStateManager
         {
                 ArgumentOutOfRangeException.ThrowIfNegativeOrZero(stepsPerFrame);
                 if (_currentState != GameScreenState.Loading)
-                {
                         return;
-                }
 
                 int stepsExecuted = 0;
                 while (
@@ -114,9 +106,7 @@ public sealed class GameStateManager
                 }
 
                 if (_currentState != GameScreenState.Loading)
-                {
                         return;
-                }
 
                 RefreshLoadingStatus();
         }
@@ -124,9 +114,7 @@ public sealed class GameStateManager
         public bool ReturnToStartupMenu()
         {
                 if (_currentState != GameScreenState.InGame)
-                {
                         return false;
-                }
 
                 ResetLoadingState();
                 _currentState = GameScreenState.StartupMenu;
@@ -137,9 +125,7 @@ public sealed class GameStateManager
         public bool RequestExit()
         {
                 if (_currentState != GameScreenState.StartupMenu)
-                {
                         return false;
-                }
 
                 _onExitRequested?.Invoke();
                 return true;

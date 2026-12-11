@@ -39,9 +39,7 @@ public static class DaemonClient
         {
                 ArgumentNullException.ThrowIfNull(request);
                 if (!File.Exists(socketPath))
-                {
                         return null;
-                }
 
                 try
                 {
@@ -120,18 +118,14 @@ public static class DaemonClient
                 if (current is not null)
                 {
                         if (string.Equals(current.BuildStamp, expectedStamp, StringComparison.Ordinal))
-                        {
                                 return current;
-                        }
 
                         Stop(socketPath);
                 }
 
                 using Process? process = StartBackgroundDaemonProcess(repoRoot, socketPath, idleSeconds);
                 if (process is null)
-                {
                         return null;
-                }
 
                 return WaitForDaemonReady(socketPath, process, DaemonProtocol.DefaultStartupTimeoutMs);
         }
@@ -148,9 +142,7 @@ public static class DaemonClient
         {
                 DaemonResponse? status = EnsureRunning(repoRoot, socketPath, idleSeconds);
                 if (status is null)
-                {
                         return null;
-                }
 
                 var request = new DaemonRequest
                 {
@@ -167,9 +159,7 @@ public static class DaemonClient
                 {
                         Stop(socketPath);
                         if (EnsureRunning(repoRoot, socketPath, idleSeconds) is null)
-                        {
                                 return null;
-                        }
 
                         response = TrySendRequest(socketPath, request);
                 }
@@ -181,9 +171,7 @@ public static class DaemonClient
         {
                 string assemblyPath = typeof(Program).Assembly.Location;
                 if (string.IsNullOrWhiteSpace(assemblyPath) || !File.Exists(assemblyPath))
-                {
                         return null;
-                }
 
                 ProcessStartInfo startInfo = BuildDaemonStartInfo(assemblyPath, repoRoot, socketPath, idleSeconds);
                 try
@@ -256,14 +244,10 @@ public static class DaemonClient
                 {
                         DaemonResponse? status = GetStatus(socketPath);
                         if (status is not null)
-                        {
                                 return status;
-                        }
 
                         if (process.HasExited)
-                        {
                                 return GetStatus(socketPath);
-                        }
 
                         Thread.Sleep(50);
                 }
@@ -277,9 +261,7 @@ public static class DaemonClient
                 while (sw.ElapsedMilliseconds < timeoutMs)
                 {
                         if (!File.Exists(socketPath) || !TryConnectBriefly(socketPath))
-                        {
                                 return;
-                        }
 
                         Thread.Sleep(50);
                 }

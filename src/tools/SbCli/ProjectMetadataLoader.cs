@@ -45,9 +45,7 @@ public static class ProjectMetadataLoader
                         ?? SearchUpwardForSolution(Directory.GetCurrentDirectory())
                         ?? SearchUpwardForSolution(AppContext.BaseDirectory);
                 if (found is not null)
-                {
                         return found;
-                }
 
                 throw new DirectoryNotFoundException("Could not locate StarBreaker.sln from working or tool directory.");
         }
@@ -55,17 +53,13 @@ public static class ProjectMetadataLoader
         public static string? SearchUpwardForSolution(string? startDirectory)
         {
                 if (string.IsNullOrWhiteSpace(startDirectory))
-                {
                         return null;
-                }
 
                 var current = new DirectoryInfo(Path.GetFullPath(startDirectory.Trim()));
                 while (current is not null)
                 {
                         if (File.Exists(Path.Combine(current.FullName, "StarBreaker.sln")))
-                        {
                                 return current.FullName;
-                        }
 
                         current = current.Parent;
                 }
@@ -97,9 +91,7 @@ public static class ProjectMetadataLoader
                         replacedReferenceFileName
                 );
                 if (cached is not null)
-                {
                         return cached;
-                }
 
                 ProjectMetadata extracted = ExtractViaMsBuild(
                         csprojPath,
@@ -121,31 +113,21 @@ public static class ProjectMetadataLoader
         )
         {
                 if (!File.Exists(cachePath))
-                {
                         return null;
-                }
 
                 ProjectMetadata? metadata = DeserializeCache(cachePath);
                 if (metadata is null || !IsCacheMetadataFresh(metadata, csprojPath, assetsPath))
-                {
                         return null;
-                }
 
                 bool filesChanged = !AreScannedFilesCurrent(projectDir, metadata.ScannedProjectFiles);
                 if (filesChanged)
-                {
                         ReconcileScannedCompileFiles(metadata, projectDir);
-                }
 
                 if (!AreFilesPresent(metadata.CompileFiles, metadata.ReferencePaths, replacedReferenceFileName))
-                {
                         return null;
-                }
 
                 if (filesChanged)
-                {
                         SaveCache(cachePath, metadata);
-                }
 
                 return metadata;
         }
@@ -160,9 +142,7 @@ public static class ProjectMetadataLoader
                 foreach (string existing in metadata.CompileFiles)
                 {
                         if (!oldScanned.Contains(existing) && File.Exists(existing))
-                        {
                                 merged.Add(existing);
-                        }
                 }
 
                 metadata.ScannedProjectFiles = currentScanned;
@@ -192,14 +172,10 @@ public static class ProjectMetadataLoader
         public static bool IsCacheMetadataFresh(ProjectMetadata metadata, string csprojPath, string assetsPath)
         {
                 if (metadata.CacheVersion != CurrentCacheVersion)
-                {
                         return false;
-                }
 
                 if (!string.Equals(metadata.ProjectPath, csprojPath, StringComparison.Ordinal))
-                {
                         return false;
-                }
 
                 long assetsTicks = GetLastWriteTicksOrZero(assetsPath);
                 return assetsTicks > 0
@@ -222,22 +198,16 @@ public static class ProjectMetadataLoader
                 foreach (string compileFile in compileFiles)
                 {
                         if (!File.Exists(compileFile))
-                        {
                                 return false;
-                        }
                 }
 
                 foreach (string referencePath in referencePaths)
                 {
                         if (IsReplacedReference(referencePath, replacedReferenceFileName))
-                        {
                                 continue;
-                        }
 
                         if (!File.Exists(referencePath))
-                        {
                                 return false;
-                        }
                 }
 
                 return true;
@@ -247,16 +217,12 @@ public static class ProjectMetadataLoader
         {
                 var results = new List<string>();
                 if (!Directory.Exists(projectDirectory))
-                {
                         return results;
-                }
 
                 foreach (string path in Directory.EnumerateFiles(projectDirectory, "*.cs", SearchOption.AllDirectories))
                 {
                         if (!IsIgnoredProjectPath(path))
-                        {
                                 results.Add(Path.GetFullPath(path));
-                        }
                 }
 
                 results.Sort(StringComparer.Ordinal);
@@ -282,9 +248,7 @@ public static class ProjectMetadataLoader
                 string stdout = RunMsBuildProcess(csprojPath);
                 int jsonStart = stdout.IndexOf('{');
                 if (jsonStart < 0)
-                {
                         throw new InvalidOperationException($"MSBuild output did not contain JSON for '{csprojPath}'.");
-                }
 
                 using JsonDocument document = JsonDocument.Parse(stdout.AsMemory(jsonStart));
                 JsonElement root = document.RootElement;
@@ -368,9 +332,7 @@ public static class ProjectMetadataLoader
         {
                 var paths = new List<string>();
                 if (!itemsElement.TryGetProperty(itemName, out JsonElement array))
-                {
                         return paths;
-                }
 
                 foreach (JsonElement element in array.EnumerateArray())
                 {
@@ -378,9 +340,7 @@ public static class ProjectMetadataLoader
                         {
                                 string? fullPath = fullPathElement.GetString();
                                 if (!string.IsNullOrWhiteSpace(fullPath))
-                                {
                                         paths.Add(Path.GetFullPath(fullPath));
-                                }
                         }
                 }
 
@@ -391,22 +351,16 @@ public static class ProjectMetadataLoader
         {
                 var byPath = new Dictionary<string, ReferenceItemInfo>(StringComparer.Ordinal);
                 if (!itemsElement.TryGetProperty("ReferencePath", out JsonElement array))
-                {
                         return new List<ReferenceItemInfo>();
-                }
 
                 foreach (JsonElement element in array.EnumerateArray())
                 {
                         if (!element.TryGetProperty("FullPath", out JsonElement fullPathElement))
-                        {
                                 continue;
-                        }
 
                         string? fullPath = fullPathElement.GetString();
                         if (string.IsNullOrWhiteSpace(fullPath))
-                        {
                                 continue;
-                        }
 
                         string normalizedPath = Path.GetFullPath(fullPath);
                         string? sourceProject = TryReadSourceProjectFile(element);
@@ -423,19 +377,13 @@ public static class ProjectMetadataLoader
         public static string? TryReadSourceProjectFile(JsonElement referenceElement)
         {
                 if (!referenceElement.TryGetProperty("ReferenceSourceTarget", out JsonElement targetElement))
-                {
                         return null;
-                }
 
                 if (!string.Equals(targetElement.GetString(), "ProjectReference", StringComparison.OrdinalIgnoreCase))
-                {
                         return null;
-                }
 
                 if (!referenceElement.TryGetProperty("MSBuildSourceProjectFile", out JsonElement sourceElement))
-                {
                         return null;
-                }
 
                 string? sourceProject = sourceElement.GetString();
                 return string.IsNullOrWhiteSpace(sourceProject) ? null : Path.GetFullPath(sourceProject);
@@ -444,9 +392,7 @@ public static class ProjectMetadataLoader
         public static string ReadProperty(JsonElement propertiesElement, string propertyName, string fallback)
         {
                 if (!propertiesElement.TryGetProperty(propertyName, out JsonElement value))
-                {
                         return fallback;
-                }
 
                 string? text = value.GetString();
                 return string.IsNullOrWhiteSpace(text) ? fallback : text.Trim();
@@ -456,17 +402,13 @@ public static class ProjectMetadataLoader
         {
                 var result = new List<string>();
                 if (string.IsNullOrWhiteSpace(raw))
-                {
                         return result;
-                }
 
                 string[] parts = raw.Split(ListSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
                 foreach (string part in parts)
                 {
                         if (part.Length > 0)
-                        {
                                 result.Add(part);
-                        }
                 }
 
                 return result.Distinct(StringComparer.Ordinal).ToList();
@@ -519,20 +461,14 @@ public static class ProjectMetadataLoader
                 foreach (ReferenceItemInfo item in rawItems)
                 {
                         if (IsReplacedReference(item.FullPath, replacedReferenceFileName))
-                        {
                                 continue;
-                        }
 
                         string resolvedPath = ResolveSingleReferencePath(item.FullPath, replacedReferenceFileName);
                         if (File.Exists(resolvedPath))
-                        {
                                 continue;
-                        }
 
                         if (!string.IsNullOrWhiteSpace(item.SourceProjectFile) && File.Exists(item.SourceProjectFile))
-                        {
                                 missingProjects.Add(item.SourceProjectFile);
-                        }
                 }
 
                 return missingProjects.OrderBy(path => path, StringComparer.Ordinal).ToList();
@@ -563,15 +499,11 @@ public static class ProjectMetadataLoader
                 startInfo.ArgumentList.Add("-v");
                 startInfo.ArgumentList.Add("quiet");
                 if (hasAssets)
-                {
                         startInfo.ArgumentList.Add("--no-restore");
-                }
 
                 using Process? process = Process.Start(startInfo);
                 if (process is null)
-                {
                         return false;
-                }
 
                 var stdoutTask = process.StandardOutput.ReadToEndAsync();
                 var stderrTask = process.StandardError.ReadToEndAsync();
@@ -584,15 +516,11 @@ public static class ProjectMetadataLoader
         public static string ResolveSingleReferencePath(string path, string? replacedReferenceFileName)
         {
                 if (File.Exists(path) || IsReplacedReference(path, replacedReferenceFileName))
-                {
                         return path;
-                }
 
                 string? swapped = TrySwapBuildConfiguration(path);
                 if (swapped is not null && File.Exists(swapped))
-                {
                         return swapped;
-                }
 
                 return path;
         }
@@ -601,14 +529,10 @@ public static class ProjectMetadataLoader
         {
                 string normalized = path.Replace('\\', '/');
                 if (normalized.Contains("/bin/Release/", StringComparison.Ordinal))
-                {
                         return Path.GetFullPath(normalized.Replace("/bin/Release/", "/bin/Debug/", StringComparison.Ordinal));
-                }
 
                 if (normalized.Contains("/bin/Debug/", StringComparison.Ordinal))
-                {
                         return Path.GetFullPath(normalized.Replace("/bin/Debug/", "/bin/Release/", StringComparison.Ordinal));
-                }
 
                 return null;
         }
@@ -616,9 +540,7 @@ public static class ProjectMetadataLoader
         public static bool IsReplacedReference(string path, string? replacedReferenceFileName)
         {
                 if (string.IsNullOrWhiteSpace(replacedReferenceFileName))
-                {
                         return false;
-                }
 
                 return string.Equals(Path.GetFileName(path), replacedReferenceFileName, StringComparison.OrdinalIgnoreCase);
         }
@@ -631,9 +553,7 @@ public static class ProjectMetadataLoader
                 {
                         string? directory = Path.GetDirectoryName(cachePath);
                         if (!string.IsNullOrWhiteSpace(directory))
-                        {
                                 Directory.CreateDirectory(directory);
-                        }
 
                         string json = JsonSerializer.Serialize(metadata, JsonOptions);
                         File.WriteAllText(cachePath, json);

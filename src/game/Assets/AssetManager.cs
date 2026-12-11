@@ -31,9 +31,7 @@ public static partial class AssetManager
                         foreach (AssetEntry entry in _entries.Values)
                         {
                                 if (entry.IsLoaded)
-                                {
                                         count++;
-                                }
                         }
 
                         return count;
@@ -60,9 +58,7 @@ public static partial class AssetManager
                         : Path.GetFullPath(rootDirectory.Trim());
 
                 if (_loaders.Count == 0)
-                {
                         RegisterBuiltInLoaders();
-                }
         }
 
         public static void Reset()
@@ -141,9 +137,7 @@ public static partial class AssetManager
         public static string? ResolveDefaultRootDirectory(string? startDirectory = null)
         {
                 if (!string.IsNullOrWhiteSpace(startDirectory))
-                {
                         return FindAssetsDirectoryUpward(startDirectory);
-                }
 
                 return FindAssetsDirectoryUpward(Directory.GetCurrentDirectory())
                         ?? FindAssetsDirectoryUpward(AppContext.BaseDirectory);
@@ -159,9 +153,7 @@ public static partial class AssetManager
                 EnsurePathWithinRoot(baseCandidate, rootPrefix, normalizedKey);
 
                 if (File.Exists(baseCandidate))
-                {
                         return baseCandidate;
-                }
 
                 string? matched = TryMatchWithExtensions(
                         baseCandidate,
@@ -170,9 +162,7 @@ public static partial class AssetManager
                         extensions
                 );
                 if (matched is not null)
-                {
                         return matched;
-                }
 
                 throw new FileNotFoundException(
                         $"Asset file for key '{normalizedKey}' was not found under '{rootFullPath}'.",
@@ -246,9 +236,7 @@ public static partial class AssetManager
                 ArgumentNullException.ThrowIfNull(value);
 
                 if (_entries.ContainsKey(normalizedKey))
-                {
                         Unload(normalizedKey);
-                }
 
                 var asset = new Asset<T>(normalizedKey, normalizedScope, ownsLifetime);
                 asset.SetLoaded(value);
@@ -266,9 +254,7 @@ public static partial class AssetManager
                 {
                         Asset<T>? reused = TryReuseOrPrepareExisting<T>(normalizedKey, existing);
                         if (reused is not null)
-                        {
                                 return reused;
-                        }
                 }
 
                 var entry = new Asset<T>(normalizedKey, normalizedScope);
@@ -282,9 +268,7 @@ public static partial class AssetManager
         {
                 string normalizedKey = NormalizeKey(key);
                 if (!_entries.TryGetValue(normalizedKey, out AssetEntry? entry))
-                {
                         throw new KeyNotFoundException($"Asset key '{normalizedKey}' is not tracked.");
-                }
 
                 if (entry is not Asset<T> typed)
                 {
@@ -327,9 +311,7 @@ public static partial class AssetManager
                 string normalizedKey = NormalizeKey(key);
                 CancelPendingByKey(normalizedKey);
                 if (!_entries.Remove(normalizedKey, out AssetEntry? entry))
-                {
                         return false;
-                }
 
                 entry.Unload();
                 return true;
@@ -344,9 +326,7 @@ public static partial class AssetManager
                 foreach (AssetEntry entry in _entries.Values)
                 {
                         if (string.Equals(entry.Scope, normalizedScope, StringComparison.Ordinal))
-                        {
                                 toUnload.Add(entry);
-                        }
                 }
 
                 for (int i = 0; i < toUnload.Count; ++i)
@@ -366,9 +346,7 @@ public static partial class AssetManager
         {
                 ClearPendingQueue();
                 if (_entries.Count == 0)
-                {
                         return;
-                }
 
                 var snapshot = new List<AssetEntry>(_entries.Values);
                 _entries.Clear();
@@ -389,9 +367,7 @@ public static partial class AssetManager
                 }
 
                 if (typed.IsLoaded)
-                {
                         return typed;
-                }
 
                 if (typed.IsLoading)
                 {
@@ -414,9 +390,7 @@ public static partial class AssetManager
         public static bool IsRootedKey(string trimmed, string normalized)
         {
                 if (Path.IsPathRooted(trimmed) || normalized.StartsWith('/'))
-                {
                         return true;
-                }
 
                 return trimmed.Length >= 2 && trimmed[1] == ':';
         }
@@ -424,18 +398,14 @@ public static partial class AssetManager
         public static bool AreKeySegmentsValid(string normalized)
         {
                 if (normalized.Length == 0)
-                {
                         return false;
-                }
 
                 string[] segments = normalized.Split('/');
                 for (int i = 0; i < segments.Length; ++i)
                 {
                         string segment = segments[i];
                         if (string.IsNullOrWhiteSpace(segment) || segment == "." || segment == "..")
-                        {
                                 return false;
-                        }
                 }
 
                 return true;
@@ -444,18 +414,14 @@ public static partial class AssetManager
         public static string? FindAssetsDirectoryUpward(string? startDirectory)
         {
                 if (string.IsNullOrWhiteSpace(startDirectory))
-                {
                         return null;
-                }
 
                 var current = new DirectoryInfo(Path.GetFullPath(startDirectory.Trim()));
                 while (current is not null)
                 {
                         string candidate = Path.Combine(current.FullName, "assets");
                         if (Directory.Exists(candidate))
-                        {
                                 return Path.GetFullPath(candidate);
-                        }
 
                         current = current.Parent;
                 }
@@ -515,16 +481,12 @@ public static partial class AssetManager
                 {
                         string? ext = NormalizeExtension(extensions[i]);
                         if (ext is null)
-                        {
                                 continue;
-                        }
 
                         string candidate = Path.GetFullPath(baseCandidate + ext);
                         EnsurePathWithinRoot(candidate, rootPrefix, normalizedKey);
                         if (File.Exists(candidate))
-                        {
                                 return candidate;
-                        }
                 }
 
                 return null;
@@ -533,9 +495,7 @@ public static partial class AssetManager
         public static string? NormalizeExtension(string? extension)
         {
                 if (string.IsNullOrWhiteSpace(extension))
-                {
                         return null;
-                }
 
                 string trimmed = extension.Trim();
                 return trimmed.StartsWith('.') ? trimmed : "." + trimmed;

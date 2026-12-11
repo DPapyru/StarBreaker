@@ -65,9 +65,7 @@ public sealed class AssetManagerLoadersTests : IDisposable
                 {
                         string directory = _tempDirectories[i];
                         if (Directory.Exists(directory))
-                        {
                                 Directory.Delete(directory, recursive: true);
-                        }
                 }
         }
 
@@ -299,9 +297,7 @@ public sealed class AssetManagerLoadersTests : IDisposable
                 string fullPath = Path.Combine(rootDir, relativePath);
                 string? parent = Path.GetDirectoryName(fullPath);
                 if (!string.IsNullOrEmpty(parent))
-                {
                         Directory.CreateDirectory(parent);
-                }
 
                 File.WriteAllBytes(fullPath, bytes);
         }
@@ -311,9 +307,7 @@ public sealed class AssetManagerLoadersTests : IDisposable
                 string fullPath = Path.Combine(rootDir, relativePath);
                 string? parent = Path.GetDirectoryName(fullPath);
                 if (!string.IsNullOrEmpty(parent))
-                {
                         Directory.CreateDirectory(parent);
-                }
 
                 File.WriteAllText(fullPath, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
         }

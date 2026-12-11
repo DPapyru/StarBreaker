@@ -21,9 +21,7 @@ public sealed class DamageComponent
         public DamageComponent(bool enabled = false)
         {
                 if (enabled)
-                {
                         BeginAttack();
-                }
         }
 
         public DamageComponent(
@@ -41,9 +39,7 @@ public sealed class DamageComponent
                 IgnoreFaction = ignoreFaction;
                 Entries.Add(entry);
                 if (enabled)
-                {
                         BeginAttack();
-                }
         }
 
         public long BeginAttack()

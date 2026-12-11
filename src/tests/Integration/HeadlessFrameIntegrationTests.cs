@@ -94,9 +94,7 @@ public sealed class HeadlessFrameIntegrationTests : IDisposable
                         onUpdate: (entity, dt) =>
                         {
                                 if (!InputSystem.UiCapturedKeyboard && InputSystem.IsKeyDown(Keys.D))
-                                {
                                         entity.Position.X += 600f * dt;
-                                }
 
                                 if (
                                         !InputSystem.UiCapturedMouse
@@ -222,9 +220,7 @@ public sealed class HeadlessFrameIntegrationTests : IDisposable
                         onUpdate: (entity, _) =>
                         {
                                 if (DamageSystem.ResolveOverlaps(entity, hits, damageResults) > 0)
-                                {
                                         resolvedResults.AddRange(damageResults);
-                                }
 
                                 EntitySystem.Despawn(entity);
                         }
@@ -351,9 +347,7 @@ public sealed class HeadlessFrameIntegrationTests : IDisposable
                         onUpdate: (entity, _) =>
                         {
                                 if (DamageSystem.ResolveOverlaps(entity, overlapBuffer, frameResults) > 0)
-                                {
                                         allResults.AddRange(frameResults);
-                                }
                         }
                 );
 
@@ -808,9 +802,7 @@ public sealed class HeadlessFrameIntegrationTests : IDisposable
                 {
                         InputFrameRecord record = input.GetHistoryRecord(i);
                         if ((record.PressedActions & (uint)EntityActionIntent.Attack) != 0u)
-                        {
                                 attackPressRecords++;
-                        }
                 }
 
                 Assert.Equal(1, attackPressRecords);

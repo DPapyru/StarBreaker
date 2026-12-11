@@ -16,28 +16,20 @@ public sealed partial class EntityInputComponent
         )
         {
                 if (turns <= 0 || !AreTimingWindowsValid(maxWindowSeconds, bufferSeconds) || _historyCount == 0)
-                {
                         return InputMatchResult.None;
-                }
 
                 int requiredDegrees = minDegreesOverride ?? (360 * (turns - 1) + 270);
                 if (requiredDegrees <= 0)
-                {
                         return InputMatchResult.None;
-                }
 
                 int anchorOffset = FindAnchorOffset(triggerAction, bufferSeconds);
                 if (anchorOffset < 0)
-                {
                         return InputMatchResult.None;
-                }
 
                 InputFrameRecord anchorRecord = GetHistoryRecord(anchorOffset);
                 int startOffset = FindWindowStartOffset(anchorOffset, anchorRecord.Time - maxWindowSeconds - BufferTimeEpsilon);
                 if (!HasSpinRotation(startOffset, anchorOffset, requiredDegrees))
-                {
                         return InputMatchResult.None;
-                }
 
                 return CreateMatchResult(in anchorRecord, triggerAction);
         }
@@ -51,9 +43,7 @@ public sealed partial class EntityInputComponent
         )
         {
                 if (steps.IsEmpty || !AreTimingWindowsValid(maxWindowSeconds, bufferSeconds) || _historyCount == 0)
-                {
                         return InputMatchResult.None;
-                }
 
                 int anchorOffset = FindAnchorOffset(
                         triggerAction,
@@ -62,16 +52,12 @@ public sealed partial class EntityInputComponent
                         allowDiagonalTolerance: allowDiagonalTolerance
                 );
                 if (anchorOffset < 0)
-                {
                         return InputMatchResult.None;
-                }
 
                 InputFrameRecord anchorRecord = GetHistoryRecord(anchorOffset);
                 float minTime = anchorRecord.Time - maxWindowSeconds - BufferTimeEpsilon;
                 if (!MatchesSequenceBackward(anchorOffset, minTime, steps, InputDirection8.Neutral, allowDiagonalTolerance))
-                {
                         return InputMatchResult.None;
-                }
 
                 return CreateMatchResult(in anchorRecord, triggerAction);
         }
@@ -97,9 +83,7 @@ public sealed partial class EntityInputComponent
                         allowDiagonalTolerance: allowDiagonalTolerance
                 );
                 if (anchorOffset < 0)
-                {
                         return InputMatchResult.None;
-                }
 
                 InputFrameRecord anchorRecord = GetHistoryRecord(anchorOffset);
                 float minTime = anchorRecord.Time - maxWindowSeconds - BufferTimeEpsilon;
@@ -141,9 +125,7 @@ public sealed partial class EntityInputComponent
 
                 int anchorOffset = FindBufferedPressOffset(triggerAction, bufferSeconds);
                 if (anchorOffset < 0 || !HasValidHoldAtRecord(heldTarget, minHoldSeconds, anchorOffset))
-                {
                         return InputMatchResult.None;
-                }
 
                 InputFrameRecord anchorRecord = GetHistoryRecord(anchorOffset);
                 return CreateMatchResult(in anchorRecord, triggerAction);
@@ -177,22 +159,16 @@ public sealed partial class EntityInputComponent
         {
                 uint actionMask = (uint)triggerAction;
                 if (actionMask == 0u)
-                {
                         return -1;
-                }
 
                 for (int offset = _historyCount - 1; offset >= 0; --offset)
                 {
                         InputFrameRecord record = GetHistoryRecord(offset);
                         if (!IsRecordWithinBuffer(in record, bufferSeconds))
-                        {
                                 break;
-                        }
 
                         if ((record.PressedActions & actionMask) != 0u)
-                        {
                                 return offset;
-                        }
                 }
 
                 return -1;
@@ -207,22 +183,16 @@ public sealed partial class EntityInputComponent
         )
         {
                 if (triggerAction != EntityActionIntent.None)
-                {
                         return FindBufferedPressOffset(triggerAction, bufferSeconds);
-                }
 
                 for (int offset = _historyCount - 1; offset >= 0; --offset)
                 {
                         InputFrameRecord record = GetHistoryRecord(offset);
                         if (!IsRecordWithinBuffer(in record, bufferSeconds))
-                        {
                                 break;
-                        }
 
                         if (MatchesAnchorDirection(in record, worldDirection, relativeDirection, allowDiagonalTolerance))
-                        {
                                 return offset;
-                        }
                 }
 
                 return -1;
@@ -246,9 +216,7 @@ public sealed partial class EntityInputComponent
                 }
 
                 if (worldDirection != InputDirection8.Neutral)
-                {
                         return MatchesWorldDirection(record.WorldDirection, worldDirection, allowDiagonalTolerance);
-                }
 
                 return record.WorldDirection != InputDirection8.Neutral;
         }
@@ -260,9 +228,7 @@ public sealed partial class EntityInputComponent
                 {
                         InputFrameRecord record = GetHistoryRecord(offset);
                         if (!IsRecordWithinWindow(in record, minTime))
-                        {
                                 break;
-                        }
 
                         startOffset = offset;
                 }
@@ -280,9 +246,7 @@ public sealed partial class EntityInputComponent
                 {
                         InputDirection8 currDir = GetHistoryRecord(offset).WorldDirection;
                         if (currDir == InputDirection8.Neutral || currDir == prevDir)
-                        {
                                 continue;
-                        }
 
                         if (prevDir == InputDirection8.Neutral)
                         {
@@ -291,9 +255,7 @@ public sealed partial class EntityInputComponent
                         }
 
                         if (TryAccumulateSpinStep(ref prevDir, currDir, ref runSign, ref accumulatedDegrees, requiredDegrees))
-                        {
                                 return true;
-                        }
                 }
 
                 return false;
@@ -318,9 +280,7 @@ public sealed partial class EntityInputComponent
 
                 int stepSign = deltaSteps > 0 ? 1 : -1;
                 if (runSign != 0 && stepSign != runSign)
-                {
                         accumulatedDegrees = 0;
-                }
 
                 runSign = stepSign;
                 accumulatedDegrees += Math.Abs(deltaSteps) * 45;
@@ -342,9 +302,7 @@ public sealed partial class EntityInputComponent
                 {
                         InputFrameRecord record = GetHistoryRecord(offset);
                         if (!IsRecordWithinWindow(in record, minTime))
-                        {
                                 break;
-                        }
 
                         bool matches = MatchesSequenceStep(
                                 in record,
@@ -356,9 +314,7 @@ public sealed partial class EntityInputComponent
                         bool bounceIfMatched = stepIndex > 0
                                 && (relativeSteps.IsEmpty || relativeSteps[stepIndex - 1] == relativeSteps[stepIndex]);
                         if (TryAdvanceSequenceStep(ref stepIndex, ref needsBounce, matches, bounceIfMatched))
-                        {
                                 return true;
-                        }
                 }
 
                 return false;
@@ -390,23 +346,17 @@ public sealed partial class EntityInputComponent
                 if (needsBounce)
                 {
                         if (!matchesCurrentStep)
-                        {
                                 needsBounce = false;
-                        }
 
                         return false;
                 }
 
                 if (!matchesCurrentStep)
-                {
                         return false;
-                }
 
                 stepIndex--;
                 if (stepIndex < 0)
-                {
                         return true;
-                }
 
                 needsBounce = requiresBounceAfterMatch;
                 return false;
@@ -425,9 +375,7 @@ public sealed partial class EntityInputComponent
         {
                 InputFrameRecord anchorRecord = GetHistoryRecord(anchorOffset);
                 if (!IsHoldTargetActive(heldTarget, anchorRecord.WorldDirection, anchorRecord.FacingX, anchorRecord.HeldActions))
-                {
                         return false;
-                }
 
                 return minHoldSeconds <= 0f
                         || GetHoldDurationAtRecord(heldTarget, anchorOffset) + BufferTimeEpsilon >= minHoldSeconds;

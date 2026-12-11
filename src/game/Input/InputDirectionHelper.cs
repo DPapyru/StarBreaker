@@ -16,9 +16,7 @@ public static class InputDirectionHelper
                 float clampedDeadzone = deadzone > 0f ? deadzone : 0f;
                 float lengthSquared = move.LengthSquared();
                 if (!float.IsFinite(lengthSquared) || lengthSquared <= 0f || lengthSquared < clampedDeadzone * clampedDeadzone)
-                {
                         return InputDirection8.Neutral;
-                }
 
                 float stepFloat = (MathF.Atan2(move.Y, move.X) + (MathF.PI * 0.5f)) / (MathF.PI * 0.25f);
                 int step = (int)MathF.Round(stepFloat, MidpointRounding.AwayFromZero) & 7;
@@ -36,15 +34,11 @@ public static class InputDirectionHelper
                 int fromStep = ToStepIndex(from);
                 int toStep = ToStepIndex(to);
                 if (fromStep < 0 || toStep < 0)
-                {
                         return 0;
-                }
 
                 int delta = (toStep - fromStep + 8) & 7;
                 if (delta == 0 || delta == 4)
-                {
                         return 0;
-                }
 
                 return delta > 4 ? delta - 8 : delta;
         }
@@ -57,15 +51,11 @@ public static class InputDirectionHelper
         )
         {
                 if (relative == RelativeInputDirection.Neutral)
-                {
                         return worldDirection == InputDirection8.Neutral;
-                }
 
                 InputDirection8 targetCardinal = ResolveRelativeCardinal(relative, facingX);
                 if (targetCardinal == InputDirection8.Neutral)
-                {
                         return false;
-                }
 
                 return allowDiagonalTolerance
                         ? HasWorldDirectionComponent(worldDirection, targetCardinal)
@@ -88,9 +78,7 @@ public static class InputDirectionHelper
         public static bool HasWorldDirectionComponent(InputDirection8 current, InputDirection8 target)
         {
                 if (current == InputDirection8.Neutral || target == InputDirection8.Neutral)
-                {
                         return false;
-                }
 
                 byte currentMask = GetCardinalMask(current);
                 byte targetMask = GetCardinalMask(target);

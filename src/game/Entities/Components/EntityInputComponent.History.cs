@@ -70,9 +70,7 @@ public sealed partial class EntityInputComponent
         public InputFrameRecord GetHistoryRecord(int offsetFromOldest)
         {
                 if (!TryGetHistoryRecord(offsetFromOldest, out InputFrameRecord record))
-                {
                         throw new ArgumentOutOfRangeException(nameof(offsetFromOldest));
-                }
 
                 return record;
         }
@@ -100,23 +98,17 @@ public sealed partial class EntityInputComponent
         public float GetHoldDurationAtRecord(InputHoldTarget target, int offsetFromOldest)
         {
                 if (target.Kind == InputHoldTargetKind.None || !TryGetHistoryRecord(offsetFromOldest, out InputFrameRecord targetRecord))
-                {
                         return 0f;
-                }
 
                 if (!IsHoldTargetActive(target, targetRecord.WorldDirection, targetRecord.FacingX, targetRecord.HeldActions))
-                {
                         return 0f;
-                }
 
                 int earliestOffset = offsetFromOldest;
                 for (int offset = offsetFromOldest - 1; offset >= 0; --offset)
                 {
                         InputFrameRecord previous = GetHistoryRecord(offset);
                         if (!IsHoldTargetActive(target, previous.WorldDirection, previous.FacingX, previous.HeldActions))
-                        {
                                 break;
-                        }
 
                         earliestOffset = offset;
                 }
@@ -155,9 +147,7 @@ public sealed partial class EntityInputComponent
         public void Consume(InputMatchResult result)
         {
                 if (!result.Matched)
-                {
                         return;
-                }
 
                 ConsumeUpTo(result.ConsumedSequenceId);
         }
@@ -165,9 +155,7 @@ public sealed partial class EntityInputComponent
         public void ConsumeUpTo(long sequenceId)
         {
                 if (sequenceId > _consumedSequenceId)
-                {
                         _consumedSequenceId = sequenceId;
-                }
         }
 
         public void RecordFrameHistory(InputDirection8 worldDirection, float dt)
@@ -175,9 +163,7 @@ public sealed partial class EntityInputComponent
                 uint pressedActions = HeldActions & ~PreviousActions;
                 uint releasedActions = ~HeldActions & PreviousActions;
                 if (!ShouldRecordTransition(worldDirection, pressedActions, releasedActions))
-                {
                         return;
-                }
 
                 long sequenceId = ++_nextSequenceId;
                 var record = new InputFrameRecord(
@@ -263,9 +249,7 @@ public sealed partial class EntityInputComponent
                         bool isActive = InputDirectionHelper.HasWorldDirectionComponent(worldDirection, direction);
                         byte bit = (byte)(1 << i);
                         if (isActive)
-                        {
                                 activeMask |= bit;
-                        }
 
                         UpdateHoldSlot(
                                 isActive,
@@ -358,9 +342,7 @@ public sealed partial class EntityInputComponent
                 for (int i = 0; i < ActionSlotCount; ++i)
                 {
                         if ((actionMask & (1u << i)) != 0u && actionDurations[i] > maxDuration)
-                        {
                                 maxDuration = actionDurations[i];
-                        }
                 }
 
                 return maxDuration;

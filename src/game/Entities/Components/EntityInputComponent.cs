@@ -59,9 +59,7 @@ public sealed partial class EntityInputComponent
         public void SetMoveIntent(Vector2 move, bool clampMagnitude = true)
         {
                 if (clampMagnitude && move.LengthSquared() > 1f)
-                {
                         move.Normalize();
-                }
 
                 MoveIntent = move;
         }
@@ -90,17 +88,13 @@ public sealed partial class EntityInputComponent
         )
         {
                 if (!float.IsFinite(dt) || dt < 0f)
-                {
                         throw new ArgumentOutOfRangeException(nameof(dt));
-                }
 
                 BeginFrame();
                 SetMoveIntent(moveIntent, clampMagnitude);
                 HeldActions = heldActions;
                 if (facingX is int requestedFacingX)
-                {
                         SetFacingX(requestedFacingX);
-                }
 
                 CommitFrame(dt);
         }
@@ -108,9 +102,7 @@ public sealed partial class EntityInputComponent
         public void CommitFrame(float dt)
         {
                 if (!float.IsFinite(dt) || dt < 0f)
-                {
                         throw new ArgumentOutOfRangeException(nameof(dt));
-                }
 
                 _elapsedTime += dt;
                 InputDirection8 worldDirection = InputDirectionHelper.FromVector(MoveIntent);

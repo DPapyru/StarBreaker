@@ -41,9 +41,7 @@ public static class InputSystem
         public static void Initialize()
         {
                 if (IsInitialized)
-                {
                         return;
-                }
 
                 TextInputEXT.TextInput += OnTextInput;
                 TextInputEXT.TextEditing += OnTextEditing;
@@ -53,9 +51,7 @@ public static class InputSystem
         public static void Shutdown()
         {
                 if (!IsInitialized)
-                {
                         return;
-                }
 
                 EndTextInput();
                 TextInputEXT.TextInput -= OnTextInput;
@@ -229,13 +225,9 @@ public static class InputSystem
         {
                 TextInput.Clear();
                 if (isActive)
-                {
                         TextInput.AddRange(PendingTextInput);
-                }
                 else
-                {
                         ClearComposition();
-                }
 
                 PendingTextInput.Clear();
         }
@@ -274,16 +266,12 @@ public static class InputSystem
         public static void BeginTextInput(Rectangle? bounds = null)
         {
                 if (bounds is Rectangle rect && TextInputEXT.WindowHandle != IntPtr.Zero)
-                {
                         TextInputEXT.SetInputRectangle(rect);
-                }
 
                 if (!IsTextInputActive)
                 {
                         if (TextInputEXT.WindowHandle != IntPtr.Zero)
-                        {
                                 TextInputEXT.StartTextInput();
-                        }
 
                         IsTextInputActive = true;
                 }
@@ -296,9 +284,7 @@ public static class InputSystem
                 if (IsTextInputActive)
                 {
                         if (TextInputEXT.WindowHandle != IntPtr.Zero)
-                        {
                                 TextInputEXT.StopTextInput();
-                        }
 
                         IsTextInputActive = false;
                 }
@@ -314,17 +300,13 @@ public static class InputSystem
         public static void OnTextInput(char character)
         {
                 if (IsTextInputActive)
-                {
                         PendingTextInput.Add(character);
-                }
         }
 
         public static void OnTextEditing(string text, int start, int length)
         {
                 if (!IsTextInputActive)
-                {
                         return;
-                }
 
                 CompositionText = text ?? string.Empty;
                 CompositionStart = start;

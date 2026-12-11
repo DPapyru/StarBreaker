@@ -104,9 +104,7 @@ public sealed class GameSettings
         public static void ValidateTargetFps(int fps)
         {
                 if (fps != Fps30 && fps != Fps60)
-                {
                         throw new ArgumentOutOfRangeException(nameof(fps), fps, "TargetFps must be 30 or 60.");
-                }
         }
 
         public static TimeSpan GetTargetElapsedTime(int fps)
@@ -118,9 +116,7 @@ public sealed class GameSettings
         public static int GetActionIndex(BindableAction action)
         {
                 if (!Enum.IsDefined(action))
-                {
                         throw new ArgumentOutOfRangeException(nameof(action), action, "Unknown bindable action.");
-                }
 
                 return (int)action;
         }
@@ -172,9 +168,7 @@ public sealed class GameSettings
         {
                 int targetIndex = GetActionIndex(action);
                 if (!binding.IsNone)
-                {
                         ClearConflictingBindings(targetIndex, binding);
-                }
 
                 _bindings[targetIndex] = binding;
         }
@@ -240,9 +234,7 @@ public sealed class GameSettings
                 for (int i = 0; i < _bindings.Length; ++i)
                 {
                         if (i != targetIndex && _bindings[i] == binding)
-                        {
                                 _bindings[i] = InputBinding.None;
-                        }
                 }
         }
 }

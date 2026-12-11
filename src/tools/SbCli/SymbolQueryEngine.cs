@@ -63,9 +63,7 @@ public sealed partial class SymbolQueryEngine
                 foreach (Location location in GetSourceLocations(symbol))
                 {
                         if (location.SourceTree is null || !Host.IsWithinRepo(location.SourceTree.FilePath))
-                        {
                                 continue;
-                        }
 
                         FileLinePositionSpan span = location.GetLineSpan();
                         string relPath = Host.ToRepoRelativePath(location.SourceTree.FilePath);
@@ -73,9 +71,7 @@ public sealed partial class SymbolQueryEngine
                         int column = span.StartLinePosition.Character + 1;
                         string dedupKey = $"{label}|{relPath}|{line}";
                         if (seen.Add(dedupKey))
-                        {
                                 hits.Add(new QueryHit("DEF", label, relPath, line, column, string.Empty));
-                        }
                 }
         }
 
@@ -85,9 +81,7 @@ public sealed partial class SymbolQueryEngine
                 IReadOnlyList<LoadedProject> allProjects = Host.GetAllProjects(scope);
                 List<ISymbol> resolved = ResolveSymbols(symbolQuery, allProjects, typesOnly: false);
                 if (resolved.Count == 0)
-                {
                         return new List<QueryHit>();
-                }
 
                 var targets = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
                 foreach (ISymbol symbol in resolved)
@@ -116,9 +110,7 @@ public sealed partial class SymbolQueryEngine
                 foreach (SyntaxTree tree in compilation.SyntaxTrees)
                 {
                         if (!Host.IsWithinRepo(tree.FilePath))
-                        {
                                 continue;
-                        }
 
                         SemanticModel model = compilation.GetSemanticModel(tree);
                         SyntaxNode root = tree.GetRoot();
@@ -139,13 +131,9 @@ public sealed partial class SymbolQueryEngine
                 foreach (SyntaxNode node in root.DescendantNodes())
                 {
                         if (node is SimpleNameSyntax name)
-                        {
                                 TryAddSimpleNameReference(tree, name, model, targets, kindFilter, hits, seen);
-                        }
                         else if (node is ImplicitObjectCreationExpressionSyntax implicitNew)
-                        {
                                 TryAddImplicitNewReference(tree, implicitNew, model, targets, kindFilter, hits, seen);
-                        }
                 }
         }
 
@@ -161,15 +149,11 @@ public sealed partial class SymbolQueryEngine
         {
                 ISymbol? matched = ResolveReferenceSymbol(name, model, targets);
                 if (matched is null)
-                {
                         return;
-                }
 
                 RefKindFilter refKind = ClassifyReferenceKind(name, matched);
                 if (kindFilter != RefKindFilter.All && refKind != kindFilter)
-                {
                         return;
-                }
 
                 AddReferenceHit(tree, name.GetLocation(), refKind, matched, hits, seen);
         }
@@ -185,22 +169,16 @@ public sealed partial class SymbolQueryEngine
         )
         {
                 if (model.GetSymbolInfo(implicitNew).Symbol is not IMethodSymbol ctor)
-                {
                         return;
-                }
 
                 bool matchesCtor = targets.Contains(NormalizeSymbol(ctor));
                 bool matchesType = targets.Contains(NormalizeSymbol(ctor.ContainingType));
                 if (!matchesCtor && !matchesType)
-                {
                         return;
-                }
 
                 RefKindFilter refKind = matchesCtor ? RefKindFilter.Call : RefKindFilter.Type;
                 if (kindFilter != RefKindFilter.All && refKind != kindFilter)
-                {
                         return;
-                }
 
                 ISymbol displaySymbol = matchesCtor ? ctor : ctor.ContainingType;
                 AddReferenceHit(tree, implicitNew.GetLocation(), refKind, displaySymbol, hits, seen);
@@ -255,9 +233,7 @@ public sealed partial class SymbolQueryEngine
                 foreach (ISymbol member in type.GetMembers())
                 {
                         if (!ShouldIncludePublicMember(member, kindFilter))
-                        {
                                 continue;
-                        }
 
                         AddMemberHit(member, hits, seen);
                 }
@@ -272,9 +248,7 @@ public sealed partial class SymbolQueryEngine
                 Location? location = GetSourceLocations(member)
                         .FirstOrDefault(l => l.SourceTree is not null && Host.IsWithinRepo(l.SourceTree.FilePath));
                 if (location?.SourceTree is null)
-                {
                         return;
-                }
 
                 FileLinePositionSpan span = location.GetLineSpan();
                 string relPath = Host.ToRepoRelativePath(location.SourceTree.FilePath);
@@ -282,9 +256,7 @@ public sealed partial class SymbolQueryEngine
                 int column = span.StartLinePosition.Character + 1;
                 string key = $"{label}|{relPath}|{line}";
                 if (seen.Add(key))
-                {
                         hits.Add(new QueryHit("MEM", label, relPath, line, column, string.Empty));
-                }
         }
 
         public List<DiagnosticHit> QueryDiagnostics(IReadOnlyList<string> fileFilters, QueryScope scope)
@@ -318,31 +290,23 @@ public sealed partial class SymbolQueryEngine
                 foreach (Diagnostic diagnostic in project.Compilation.GetDiagnostics())
                 {
                         if (!IsReportableDiagnostic(diagnostic))
-                        {
                                 continue;
-                        }
 
                         (string relPath, int line, int column) = GetDiagnosticLocation(project.Name, diagnostic);
                         if (normalizedFilters.Count > 0 && !normalizedFilters.Contains(relPath))
-                        {
                                 continue;
-                        }
 
                         string message = CompactFormatter.CollapseWhitespace(diagnostic.GetMessage(CultureInfo.InvariantCulture));
                         string key = $"{relPath}|{line}|{column}|{diagnostic.Id}|{message}";
                         if (seen.Add(key))
-                        {
                                 results.Add(new DiagnosticHit(diagnostic.Severity, diagnostic.Id, message, relPath, line, column));
-                        }
                 }
         }
 
         public (string RelPath, int Line, int Column) GetDiagnosticLocation(string projectName, Diagnostic diagnostic)
         {
                 if (!diagnostic.Location.IsInSource || diagnostic.Location.SourceTree is null)
-                {
                         return (projectName, 0, 0);
-                }
 
                 FileLinePositionSpan span = diagnostic.Location.GetLineSpan();
                 string relPath = Host.ToRepoRelativePath(diagnostic.Location.SourceTree.FilePath);
@@ -355,9 +319,7 @@ public sealed partial class SymbolQueryEngine
                 foreach (string filter in fileFilters)
                 {
                         if (string.IsNullOrWhiteSpace(filter))
-                        {
                                 continue;
-                        }
 
                         string candidate = Path.IsPathRooted(filter)
                                 ? Host.ToRepoRelativePath(filter)
@@ -372,9 +334,7 @@ public sealed partial class SymbolQueryEngine
         {
                 string fromCwd = Path.GetFullPath(filter);
                 if (Host.IsWithinRepo(fromCwd))
-                {
                         return Host.ToRepoRelativePath(fromCwd);
-                }
 
                 return RoslynWorkspaceHost.TrimLeadingDotSlash(filter.Replace('\\', '/'));
         }
@@ -387,9 +347,7 @@ public sealed partial class SymbolQueryEngine
         {
                 string[] querySegments = SplitQuerySegments(query);
                 if (querySegments.Length == 0)
-                {
                         return new List<ISymbol>();
-                }
 
                 var matches = new List<ISymbol>();
                 var seen = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
@@ -444,16 +402,12 @@ public sealed partial class SymbolQueryEngine
                 }
 
                 if (typesOnly)
-                {
                         return;
-                }
 
                 foreach (ISymbol member in type.GetMembers())
                 {
                         if (IsQueryableMember(member))
-                        {
                                 TryAddMatchingSymbol(member, querySegments, matches, seen);
-                        }
                 }
         }
 
@@ -465,23 +419,17 @@ public sealed partial class SymbolQueryEngine
         )
         {
                 if (symbol.IsImplicitlyDeclared || !MatchesSymbolQuery(symbol, querySegments))
-                {
                         return;
-                }
 
                 ISymbol normalized = NormalizeSymbol(symbol);
                 if (seen.Add(normalized))
-                {
                         matches.Add(normalized);
-                }
         }
 
         public static bool IsQueryableMember(ISymbol member)
         {
                 if (member.IsImplicitlyDeclared || member is INamedTypeSymbol)
-                {
                         return false;
-                }
 
                 if (member is IMethodSymbol method)
                 {
@@ -496,9 +444,7 @@ public sealed partial class SymbolQueryEngine
         public static bool ShouldIncludePublicMember(ISymbol member, MemberKindFilter kindFilter)
         {
                 if (member.DeclaredAccessibility != Accessibility.Public || !IsQueryableMember(member))
-                {
                         return false;
-                }
 
                 return kindFilter switch
                 {
@@ -513,17 +459,13 @@ public sealed partial class SymbolQueryEngine
         {
                 List<string> symbolSegments = BuildSymbolSegments(symbol);
                 if (querySegments.Length > symbolSegments.Count)
-                {
                         return false;
-                }
 
                 int offset = symbolSegments.Count - querySegments.Length;
                 for (int i = 0; i < querySegments.Length; ++i)
                 {
                         if (!string.Equals(symbolSegments[offset + i], querySegments[i], StringComparison.Ordinal))
-                        {
                                 return false;
-                        }
                 }
 
                 return true;
@@ -536,9 +478,7 @@ public sealed partial class SymbolQueryEngine
                 while (current is not null)
                 {
                         if (current is INamespaceSymbol ns && ns.IsGlobalNamespace)
-                        {
                                 break;
-                        }
 
                         reversed.Add(current.Name);
                         current = current.ContainingSymbol;
@@ -552,9 +492,7 @@ public sealed partial class SymbolQueryEngine
         {
                 string trimmed = query.Trim();
                 if (trimmed.Length == 0)
-                {
                         return Array.Empty<string>();
-                }
 
                 string[] parts = trimmed.Split('.', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
                 for (int i = 0; i < parts.Length; ++i)
@@ -569,15 +507,11 @@ public sealed partial class SymbolQueryEngine
         {
                 int angleIndex = segment.IndexOf('<');
                 if (angleIndex > 0)
-                {
                         return segment[..angleIndex];
-                }
 
                 int tickIndex = segment.IndexOf('`');
                 if (tickIndex > 0)
-                {
                         return segment[..tickIndex];
-                }
 
                 return segment;
         }
@@ -602,17 +536,13 @@ public sealed partial class SymbolQueryEngine
         {
                 SymbolInfo info = model.GetSymbolInfo(name);
                 if (info.Symbol is not null)
-                {
                         return MatchTargetSymbol(name, info.Symbol, targets);
-                }
 
                 foreach (ISymbol candidate in info.CandidateSymbols)
                 {
                         ISymbol? matched = MatchTargetSymbol(name, candidate, targets);
                         if (matched is not null)
-                        {
                                 return matched;
-                        }
                 }
 
                 return null;
@@ -625,9 +555,7 @@ public sealed partial class SymbolQueryEngine
         )
         {
                 if (targets.Contains(NormalizeSymbol(candidate)))
-                {
                         return candidate;
-                }
 
                 if (
                         name.Parent is AttributeSyntax
@@ -644,9 +572,7 @@ public sealed partial class SymbolQueryEngine
         public static RefKindFilter ClassifyReferenceKind(SimpleNameSyntax name, ISymbol symbol)
         {
                 if (symbol is ITypeSymbol or INamespaceSymbol)
-                {
                         return RefKindFilter.Type;
-                }
 
                 ExpressionSyntax expr = GetEffectiveExpression(name);
                 if (symbol is IMethodSymbol)
@@ -662,14 +588,10 @@ public sealed partial class SymbolQueryEngine
         public static ExpressionSyntax GetEffectiveExpression(SimpleNameSyntax name)
         {
                 if (name.Parent is MemberAccessExpressionSyntax memberAccess && memberAccess.Name == name)
-                {
                         return memberAccess;
-                }
 
                 if (name.Parent is MemberBindingExpressionSyntax memberBinding && memberBinding.Name == name)
-                {
                         return memberBinding;
-                }
 
                 return name;
         }
@@ -677,24 +599,16 @@ public sealed partial class SymbolQueryEngine
         public static bool IsWriteAccess(ExpressionSyntax expr)
         {
                 if (expr.Parent is AssignmentExpressionSyntax assign && assign.Left == expr)
-                {
                         return true;
-                }
 
                 if (expr.Parent is PrefixUnaryExpressionSyntax prefix)
-                {
                         return prefix.Kind() is SyntaxKind.PreIncrementExpression or SyntaxKind.PreDecrementExpression;
-                }
 
                 if (expr.Parent is PostfixUnaryExpressionSyntax postfix)
-                {
                         return postfix.Kind() is SyntaxKind.PostIncrementExpression or SyntaxKind.PostDecrementExpression;
-                }
 
                 if (expr.Parent is ArgumentSyntax arg)
-                {
                         return arg.RefKindKeyword.Kind() is SyntaxKind.OutKeyword or SyntaxKind.RefKeyword;
-                }
 
                 return false;
         }
@@ -713,9 +627,7 @@ public sealed partial class SymbolQueryEngine
         public static bool IsReportableDiagnostic(Diagnostic diagnostic)
         {
                 if (diagnostic.IsSuppressed)
-                {
                         return false;
-                }
 
                 return diagnostic.Severity is DiagnosticSeverity.Error or DiagnosticSeverity.Warning;
         }

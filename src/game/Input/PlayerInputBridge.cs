@@ -37,14 +37,10 @@ public static partial class PlayerInputBridge
         {
                 float value = 0f;
                 if (IsGameplayActionDown(settings, negativeAction))
-                {
                         value -= 1f;
-                }
 
                 if (IsGameplayActionDown(settings, positiveAction))
-                {
                         value += 1f;
-                }
 
                 return value;
         }
@@ -60,24 +56,16 @@ public static partial class PlayerInputBridge
                 ArgumentNullException.ThrowIfNull(settings);
                 uint mask = 0u;
                 if (IsGameplayActionDown(settings, BindableAction.Attack))
-                {
                         mask |= (uint)EntityActionIntent.Attack;
-                }
 
                 if (IsGameplayActionDown(settings, BindableAction.Attack2))
-                {
                         mask |= (uint)EntityActionIntent.Attack2;
-                }
 
                 if (IsGameplayActionDown(settings, BindableAction.SpecialAttack))
-                {
                         mask |= (uint)EntityActionIntent.SpecialAttack;
-                }
 
                 if (IsGameplayActionDown(settings, BindableAction.Jump))
-                {
                         mask |= (uint)EntityActionIntent.Jump;
-                }
 
                 return mask;
         }
@@ -85,14 +73,10 @@ public static partial class PlayerInputBridge
         public static int ResolveFacingX(Vector2 moveAxis, int currentFacingX)
         {
                 if (moveAxis.X < 0f)
-                {
                         return -1;
-                }
 
                 if (moveAxis.X > 0f)
-                {
                         return 1;
-                }
 
                 return InputDirectionHelper.NormalizeFacingX(currentFacingX);
         }

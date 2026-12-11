@@ -21,14 +21,10 @@ public static partial class Program
                 for (int i = 1; i < args.Length; ++i)
                 {
                         if (!TryConsumeOption(args, ref i, parsed))
-                        {
                                 parsed.Positionals.Add(args[i]);
-                        }
 
                         if (parsed.Error is not null)
-                        {
                                 return parsed;
-                        }
                 }
 
                 return parsed;
@@ -38,14 +34,10 @@ public static partial class Program
         {
                 string token = args[index];
                 if (!token.StartsWith("--", StringComparison.Ordinal))
-                {
                         return false;
-                }
 
                 if (TryConsumeFlagOption(token, parsed))
-                {
                         return true;
-                }
 
                 if (index + 1 >= args.Length)
                 {
@@ -256,9 +248,7 @@ public static partial class Program
                 }
 
                 if (current.Length > 0)
-                {
                         tokens.Add(current.ToString());
-                }
 
                 return tokens.ToArray();
         }

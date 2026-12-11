@@ -69,9 +69,7 @@ public static class CompactFormatter
         {
                 ArgumentNullException.ThrowIfNull(hits);
                 if (hits.Count == 0)
-                {
                         return string.Empty;
-                }
 
                 var builder = new StringBuilder();
                 int take = Math.Min(limit, hits.Count);
@@ -97,9 +95,7 @@ public static class CompactFormatter
                         $"{hit.FilePath}:{hit.Line}"
                 );
                 if (string.IsNullOrEmpty(hit.Snippet))
-                {
                         return $"{hit.Category} {hit.Label} @ {location}";
-                }
 
                 return $"{hit.Category} {hit.Label} @ {location} | {hit.Snippet}";
         }
@@ -108,9 +104,7 @@ public static class CompactFormatter
         {
                 ArgumentNullException.ThrowIfNull(diagnostics);
                 if (diagnostics.Count == 0)
-                {
                         return string.Empty;
-                }
 
                 var builder = new StringBuilder();
                 int take = Math.Min(limit, diagnostics.Count);
@@ -175,9 +169,7 @@ public static class CompactFormatter
         {
                 ArgumentNullException.ThrowIfNull(symbol);
                 if (symbol is INamedTypeSymbol)
-                {
                         return symbol.ToDisplayString(TypeSignatureFormat);
-                }
 
                 return symbol.ToDisplayString(MemberSignatureFormat);
         }
@@ -192,14 +184,10 @@ public static class CompactFormatter
         {
                 ArgumentNullException.ThrowIfNull(symbol);
                 if (symbol is INamedTypeSymbol namedType)
-                {
                         return GetNamedTypeKindLabel(namedType);
-                }
 
                 if (symbol is IMethodSymbol method)
-                {
                         return method.MethodKind == MethodKind.Constructor ? "ctor" : "method";
-                }
 
                 return symbol switch
                 {
@@ -214,9 +202,7 @@ public static class CompactFormatter
         public static string GetNamedTypeKindLabel(INamedTypeSymbol namedType)
         {
                 if (namedType.IsRecord)
-                {
                         return namedType.TypeKind == TypeKind.Struct ? "record struct" : "record";
-                }
 
                 return namedType.TypeKind switch
                 {
@@ -234,16 +220,12 @@ public static class CompactFormatter
                 ArgumentNullException.ThrowIfNull(tree);
                 SourceText text = tree.GetText();
                 if ((uint)zeroBasedLine >= (uint)text.Lines.Count)
-                {
                         return string.Empty;
-                }
 
                 string raw = text.Lines[zeroBasedLine].ToString();
                 string collapsed = CollapseWhitespace(raw);
                 if (collapsed.Length <= MaxSnippetLength)
-                {
                         return collapsed;
-                }
 
                 return string.Concat(collapsed.AsSpan(0, MaxSnippetLength - 3), "...");
         }
@@ -251,9 +233,7 @@ public static class CompactFormatter
         public static string CollapseWhitespace(string input)
         {
                 if (string.IsNullOrWhiteSpace(input))
-                {
                         return string.Empty;
-                }
 
                 var builder = new StringBuilder(input.Length);
                 bool previousWasSpace = false;

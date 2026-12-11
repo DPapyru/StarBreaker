@@ -29,32 +29,24 @@ public static class DraftEditApplier
                 string normalizedRoot = RoslynWorkspaceHost.NormalizeRootPath(options.RepoRoot);
                 List<string> draftFiles = DraftParser.CollectDraftFiles(draftInputs, normalizedRoot, result.Errors);
                 if (result.Errors.Count > 0)
-                {
                         return result;
-                }
 
                 List<ParsedDraft> drafts = ParseAllDrafts(draftFiles, normalizedRoot, result.Errors);
                 ValidateUniqueTargets(drafts, result.Errors);
                 if (result.Errors.Count > 0)
-                {
                         return result;
-                }
 
                 if (!options.UseWorktree)
                 {
                         List<string> targetRelPaths = drafts.Select(d => d.TargetRelativePath).ToList();
                         GitBaselineChecker.CheckTargetsClean(normalizedRoot, targetRelPaths, result.Errors);
                         if (result.Errors.Count > 0)
-                        {
                                 return result;
-                        }
                 }
 
                 List<PlannedFileWrite> plans = BuildAllPlans(drafts, result.Errors);
                 if (result.Errors.Count > 0)
-                {
                         return result;
-                }
 
                 CommitPlansAndCleanup(plans, options.KeepDrafts, result);
                 result.Success = true;
@@ -72,9 +64,7 @@ public static class DraftEditApplier
                 {
                         ParsedDraft? parsed = DraftParser.ParseDraftFile(draftFile, normalizedRoot, errors);
                         if (parsed is not null)
-                        {
                                 drafts.Add(parsed);
-                        }
                 }
 
                 return drafts;
@@ -86,9 +76,7 @@ public static class DraftEditApplier
                 foreach (ParsedDraft draft in drafts)
                 {
                         if (!seenTargets.Add(draft.TargetRelativePath))
-                        {
                                 errors.Add($"ERR duplicate target {draft.TargetRelativePath} in draft batch");
-                        }
                 }
         }
 
@@ -99,9 +87,7 @@ public static class DraftEditApplier
                 {
                         PlannedFileWrite? plan = BuildSinglePlan(draft, errors);
                         if (plan is not null)
-                        {
                                 plans.Add(plan);
-                        }
                 }
 
                 return plans;
@@ -112,9 +98,7 @@ public static class DraftEditApplier
                 int startErrors = errors.Count;
                 bool hasWriteAll = draft.Operations.Any(op => op.Kind == DraftOpKind.WriteAll);
                 if (hasWriteAll)
-                {
                         return BuildWriteAllPlan(draft, errors);
-                }
 
                 if (!File.Exists(draft.TargetFullPath))
                 {
@@ -125,9 +109,7 @@ public static class DraftEditApplier
                 List<string> sourceLines = DraftParser.SplitFileLines(File.ReadAllText(draft.TargetFullPath, Encoding.UTF8));
                 ValidateLineOperations(draft, sourceLines, errors);
                 if (errors.Count > startErrors)
-                {
                         return null;
-                }
 
                 string newContent = ApplyOperationsInMemory(sourceLines, draft.Operations);
                 return new PlannedFileWrite(draft.DraftPath, draft.TargetRelativePath, draft.TargetFullPath, newContent);
@@ -178,23 +160,17 @@ public static class DraftEditApplier
                 }
 
                 if (op.Anchor is null || op.StartLine <= 0)
-                {
                         return;
-                }
 
                 string actualLine = sourceLines[op.StartLine - 1];
                 if (!actualLine.Contains(op.Anchor, StringComparison.Ordinal))
-                {
                         errors.Add(FormatAnchorMismatch(draft.TargetRelativePath, op.StartLine, op.Anchor, sourceLines));
-                }
         }
 
         public static bool IsOperationWithinBounds(DraftOperation op, int lineCount)
         {
                 if (op.Kind == DraftOpKind.AppendAfter)
-                {
                         return op.StartLine >= 0 && op.StartLine <= lineCount;
-                }
 
                 return op.StartLine >= 1 && op.EndLine >= op.StartLine && op.EndLine <= lineCount;
         }
@@ -224,19 +200,13 @@ public static class DraftEditApplier
                 bool firstIsRange = IsRangeOperation(first.Kind);
                 bool secondIsRange = IsRangeOperation(second.Kind);
                 if (firstIsRange && secondIsRange)
-                {
                         return first.StartLine <= second.EndLine && second.StartLine <= first.EndLine;
-                }
 
                 if (firstIsRange)
-                {
                         return second.StartLine >= first.StartLine && second.StartLine <= first.EndLine;
-                }
 
                 if (secondIsRange)
-                {
                         return first.StartLine >= second.StartLine && first.StartLine <= second.EndLine;
-                }
 
                 return first.StartLine == second.StartLine && first.Kind == second.Kind;
         }
@@ -292,9 +262,7 @@ public static class DraftEditApplier
                 int count = op.EndLine - op.StartLine + 1;
                 working.RemoveRange(startIndex, count);
                 if (op.Kind == DraftOpKind.ReplaceRange && op.Lines.Count > 0)
-                {
                         working.InsertRange(startIndex, op.Lines);
-                }
         }
 
         public static string FormatAnchorMismatch(
@@ -324,9 +292,7 @@ public static class DraftEditApplier
                                 )
                         );
                         if (line < toLine)
-                        {
                                 builder.Append('\n');
-                        }
                 }
 
                 return builder.ToString();
@@ -342,9 +308,7 @@ public static class DraftEditApplier
                 {
                         string? parentDir = Path.GetDirectoryName(plan.TargetFullPath);
                         if (!string.IsNullOrWhiteSpace(parentDir))
-                        {
                                 Directory.CreateDirectory(parentDir);
-                        }
 
                         File.WriteAllText(plan.TargetFullPath, plan.NewContent, Utf8NoBom);
                         result.AppliedTargetRelativePaths.Add(plan.TargetRelativePath);
@@ -353,16 +317,12 @@ public static class DraftEditApplier
                 }
 
                 if (keepDrafts)
-                {
                         return;
-                }
 
                 foreach (string draftPath in result.AppliedDraftPaths)
                 {
                         if (File.Exists(draftPath))
-                        {
                                 File.Delete(draftPath);
-                        }
                 }
         }
 }

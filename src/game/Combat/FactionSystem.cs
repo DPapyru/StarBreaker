@@ -53,9 +53,7 @@ public static class FactionSystem
         {
                 ArgumentException.ThrowIfNullOrWhiteSpace(name);
                 if (_nameToId.TryGetValue(name, out FactionId existing))
-                {
                         return existing;
-                }
 
                 var factionId = new FactionId(_nextFactionId++);
                 _nameToId.Add(name, factionId);
@@ -84,33 +82,23 @@ public static class FactionSystem
         )
         {
                 if (attacker.IsNone)
-                {
                         throw new ArgumentException("FactionId.None cannot have explicit relations.", nameof(attacker));
-                }
 
                 if (defender.IsNone)
-                {
                         throw new ArgumentException("FactionId.None cannot have explicit relations.", nameof(defender));
-                }
 
                 _relations[(attacker, defender)] = relation;
                 if (bidirectional)
-                {
                         _relations[(defender, attacker)] = relation;
-                }
         }
 
         public static FactionRelation GetRelation(FactionId attacker, FactionId defender)
         {
                 if (attacker.IsNone || defender.IsNone)
-                {
                         return FactionRelation.Hostile;
-                }
 
                 if (_relations.TryGetValue((attacker, defender), out FactionRelation relation))
-                {
                         return relation;
-                }
 
                 return attacker == defender ? FactionRelation.Friendly : FactionRelation.Hostile;
         }

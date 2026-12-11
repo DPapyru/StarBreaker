@@ -102,9 +102,7 @@ public sealed partial class RoslynWorkspaceHost
         public CSharpCompilation GetGameCompilation()
         {
                 if (_gameCompilation is not null)
-                {
                         return _gameCompilation;
-                }
 
                 ProjectMetadata metadata = ProjectMetadataLoader.LoadProjectMetadata(
                         RepoRoot,
@@ -124,15 +122,11 @@ public sealed partial class RoslynWorkspaceHost
         public CSharpCompilation? GetTestsCompilation()
         {
                 if (_testsCompilation is not null || _isInMemory)
-                {
                         return _testsCompilation;
-                }
 
                 string testsCsprojPath = Path.Combine(RepoRoot, TestsProjectRelativePath);
                 if (!File.Exists(testsCsprojPath))
-                {
                         return null;
-                }
 
                 CSharpCompilation gameCompilation = GetGameCompilation();
                 MetadataReference gameReference = gameCompilation.ToMetadataReference();
@@ -163,9 +157,7 @@ public sealed partial class RoslynWorkspaceHost
                 {
                         CSharpCompilation? tests = GetTestsCompilation();
                         if (tests is not null)
-                        {
                                 projects.Add(new("tests", tests));
-                        }
                 }
 
                 return projects;
@@ -174,9 +166,7 @@ public sealed partial class RoslynWorkspaceHost
         public IReadOnlyList<LoadedProject> GetTargetProjects(QueryScope scope)
         {
                 if (scope == QueryScope.Game)
-                {
                         return new List<LoadedProject> { new("game", GetGameCompilation()) };
-                }
 
                 if (scope == QueryScope.Tests)
                 {
@@ -192,21 +182,15 @@ public sealed partial class RoslynWorkspaceHost
         public string ToRepoRelativePath(string filePath)
         {
                 if (string.IsNullOrWhiteSpace(filePath))
-                {
                         return string.Empty;
-                }
 
                 string normalized = filePath.Replace('\\', '/');
                 if (_isInMemory && !Path.IsPathRooted(filePath))
-                {
                         return TrimLeadingDotSlash(normalized);
-                }
 
                 string fullPath = Path.GetFullPath(filePath);
                 if (IsPathUnderRoot(fullPath, RepoRoot))
-                {
                         return Path.GetRelativePath(RepoRoot, fullPath).Replace('\\', '/');
-                }
 
                 return normalized;
         }
@@ -214,14 +198,10 @@ public sealed partial class RoslynWorkspaceHost
         public bool IsWithinRepo(string filePath)
         {
                 if (string.IsNullOrWhiteSpace(filePath))
-                {
                         return false;
-                }
 
                 if (_isInMemory && !Path.IsPathRooted(filePath))
-                {
                         return true;
-                }
 
                 return IsPathUnderRoot(Path.GetFullPath(filePath), RepoRoot);
         }
@@ -278,15 +258,11 @@ public sealed partial class RoslynWorkspaceHost
                         }
 
                         if (File.Exists(path))
-                        {
                                 references.Add(GetOrCreateMetadataReference(path, referenceCache));
-                        }
                 }
 
                 if (gameReferenceOverride is not null && !replacedGame)
-                {
                         references.Add(gameReferenceOverride);
-                }
 
                 return references;
         }
@@ -333,9 +309,7 @@ public sealed partial class RoslynWorkspaceHost
                 {
                         string normalized = NormalizeDiagnosticId(rawId);
                         if (normalized.Length > 0)
-                        {
                                 map[normalized] = ReportDiagnostic.Suppress;
-                        }
                 }
 
                 return map;
@@ -345,9 +319,7 @@ public sealed partial class RoslynWorkspaceHost
         {
                 string trimmed = rawId.Trim();
                 if (trimmed.Length == 0)
-                {
                         return string.Empty;
-                }
 
                 return trimmed.All(char.IsAsciiDigit) ? "CS" + trimmed : trimmed;
         }
@@ -379,9 +351,7 @@ public sealed partial class RoslynWorkspaceHost
         {
                 var references = new List<MetadataReference>(TrustedPlatformReferences.Value);
                 if (extraReferences is not null)
-                {
                         references.AddRange(extraReferences);
-                }
 
                 return references;
         }
@@ -390,16 +360,12 @@ public sealed partial class RoslynWorkspaceHost
         {
                 var references = new List<MetadataReference>();
                 if (AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") is not string tpa)
-                {
                         return references;
-                }
 
                 foreach (string path in tpa.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
                 {
                         if (File.Exists(path) && IsCoreRuntimeAssembly(Path.GetFileName(path)))
-                        {
                                 references.Add(MetadataReference.CreateFromFile(path));
-                        }
                 }
 
                 return references;
@@ -416,9 +382,7 @@ public sealed partial class RoslynWorkspaceHost
         public static string NormalizeRootPath(string repoRoot)
         {
                 if (string.IsNullOrWhiteSpace(repoRoot))
-                {
                         return string.Empty;
-                }
 
                 return Path.GetFullPath(repoRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         }
@@ -426,9 +390,7 @@ public sealed partial class RoslynWorkspaceHost
         public static bool IsPathUnderRoot(string fullPath, string rootPath)
         {
                 if (string.IsNullOrWhiteSpace(rootPath))
-                {
                         return false;
-                }
 
                 string prefix = rootPath + Path.DirectorySeparatorChar;
                 StringComparison comparison = OperatingSystem.IsWindows()

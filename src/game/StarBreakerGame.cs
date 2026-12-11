@@ -150,9 +150,7 @@ public sealed class StarBreakerGame : Game
                         ui.Draw(_spriteBatch);
                 }
                 else
-                {
                         _menus.DrawActiveView(_spriteBatch);
-                }
 
                 _spriteBatch.End();
                 base.Draw(gameTime);
@@ -201,9 +199,7 @@ public sealed class StarBreakerGame : Game
         public void PopulateDemoWorld()
         {
                 if (_tileMap is not TileMap tileMap)
-                {
                         return;
-                }
 
                 PopulateDemoTileMap(tileMap);
                 _drawDemoTile = DrawDemoTile;
@@ -271,9 +267,7 @@ public sealed class StarBreakerGame : Game
                         case GameScreenState.Loading:
                                 _menus.UpdateActiveView();
                                 if (isFirstStepInTick)
-                                {
                                         _stateManager.UpdateLoading();
-                                }
 
                                 break;
                         case GameScreenState.InGame:
@@ -294,17 +288,13 @@ public sealed class StarBreakerGame : Game
 
                 EntitySystem.Update(dt);
                 if (_demoEntity is { Active: true } demo)
-                {
                         UpdateCamera(demo.Position);
-                }
         }
 
         public void MoveDemoEntity(Entity entity, float dt)
         {
                 if (_tileMap is not TileMap tileMap)
-                {
                         return;
-                }
 
                 EntityInputComponent input = entity.GetComponent<EntityInputComponent>();
                 PlayerInputBridge.SampleInto(_settings, input, dt);
@@ -332,9 +322,7 @@ public sealed class StarBreakerGame : Game
         public void UpdateCamera(Vector2 targetPos)
         {
                 if (_tileMap is not TileMap tileMap)
-                {
                         return;
-                }
 
                 int maxCameraX = Math.Max(0, tileMap.Width * tileMap.TileSize - GraphicsDevice.Viewport.Width);
                 int maxCameraY = Math.Max(0, tileMap.Height * tileMap.TileSize - GraphicsDevice.Viewport.Height);
@@ -400,14 +388,10 @@ public sealed class StarBreakerGame : Game
         public static Color GetDemoTileColor(int tileId, bool alt)
         {
                 if (tileId == 3)
-                {
                         return alt ? new Color(164, 174, 186) : new Color(154, 164, 176);
-                }
 
                 if (tileId == 2)
-                {
                         return alt ? new Color(136, 146, 158) : new Color(128, 138, 150);
-                }
 
                 return alt ? new Color(108, 122, 134) : new Color(100, 114, 126);
         }
@@ -415,9 +399,7 @@ public sealed class StarBreakerGame : Game
         public void DrawDemoTile(int x, int y, in Tile tile, Rectangle destination, SpriteBatch spriteBatch)
         {
                 if (_tileMap is not TileMap tileMap)
-                {
                         return;
-                }
 
                 if (tile.Z > 0)
                 {
@@ -437,9 +419,7 @@ public sealed class StarBreakerGame : Game
         public void DrawDemoEntity(Entity entity, SpriteBatch spriteBatch)
         {
                 if (_tileMap is not TileMap tileMap)
-                {
                         return;
-                }
 
                 int tileX = (int)((entity.Position.X + DemoEntitySize / 2f) / tileMap.TileSize);
                 int tileY = (int)((entity.Position.Y + DemoEntitySize / 2f) / tileMap.TileSize);
