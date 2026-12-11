@@ -38,10 +38,7 @@ public readonly record struct DamageEntry
                 float baseDamage,
                 float actionValue = 1f,
                 int pierceLevel = 0
-        )
-        {
-                return new DamageEntry(DamageType.Physical, baseDamage, actionValue, pierceLevel);
-        }
+        ) => new DamageEntry(DamageType.Physical, baseDamage, actionValue, pierceLevel);
 }
 
 public readonly record struct DamageEntryResult(

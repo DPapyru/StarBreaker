@@ -53,20 +53,14 @@ public static class UiControls
                 string text,
                 float fontSize = SystemFontRenderer.DefaultFontSize,
                 bool centered = false
-        )
-        {
-                return Label(fontRenderer, bounds, textColor, () => text, fontSize, centered);
-        }
+        ) => Label(fontRenderer, bounds, textColor, () => text, fontSize, centered);
 
         public static UiView.Element Button(
             Texture2D pixel,
             Rectangle bounds,
             Color color,
             Action onClick
-        )
-        {
-                return Button(pixel, bounds, color, onClick, null, (Func<string>?)null);
-        }
+        ) => Button(pixel, bounds, color, onClick, null, (Func<string>?)null);
 
         public static UiView.Element Button(
                 Texture2D? pixel,
@@ -148,9 +142,7 @@ public static class UiControls
                             var fill = track;
                             fill.Width = fraction > 0f ? (int)(track.Width * (double)fraction) : 0;
                             if (fill.Width > 0)
-                            {
                                     batch.Draw(pixel, fill, fillColor);
-                            }
                     },
                     Offset: bounds.Location
                 );
@@ -195,9 +187,7 @@ public static class UiControls
                 if (character == '\b')
                 {
                         if (text.Length == 0)
-                        {
                                 return;
-                        }
 
                         text.Length -= 1;
                         onTextChanged?.Invoke(text.ToString());
@@ -205,9 +195,7 @@ public static class UiControls
                 }
 
                 if (char.IsControl(character))
-                {
                         return;
-                }
 
                 text.Append(character);
                 onTextChanged?.Invoke(text.ToString());
@@ -240,9 +228,7 @@ public static class UiControls
         )
         {
                 if (batch is null || batch.IsDisposed || pixel is null || pixel.IsDisposed)
-                {
                         return;
-                }
 
                 batch.Draw(pixel, target, color);
         }
@@ -269,9 +255,7 @@ public static class UiControls
 
                 string text = textProvider();
                 if (string.IsNullOrEmpty(text))
-                {
                         return;
-                }
 
                 Vector2 size = fontRenderer.MeasureText(text, fontSize);
                 Vector2 position = CalculateTextPosition(target, size, centered);

@@ -21,14 +21,10 @@ public static partial class Program
                 for (int i = 1; i < args.Length; ++i)
                 {
                         if (!TryConsumeOption(args, ref i, parsed))
-                        {
                                 parsed.Positionals.Add(args[i]);
-                        }
 
                         if (parsed.Error is not null)
-                        {
                                 return parsed;
-                        }
                 }
 
                 return parsed;
@@ -38,14 +34,10 @@ public static partial class Program
         {
                 string token = args[index];
                 if (!token.StartsWith("--", StringComparison.Ordinal))
-                {
                         return false;
-                }
 
                 if (TryConsumeFlagOption(token, parsed))
-                {
                         return true;
-                }
 
                 if (index + 1 >= args.Length)
                 {
@@ -256,9 +248,7 @@ public static partial class Program
                 }
 
                 if (current.Length > 0)
-                {
                         tokens.Add(current.ToString());
-                }
 
                 return tokens.ToArray();
         }
@@ -297,15 +287,9 @@ public static partial class Program
                 current.Append(ch);
         }
 
-        public static bool IsHelpArg(string arg)
-        {
-                return arg is "-h" or "--help" or "help";
-        }
+        public static bool IsHelpArg(string arg) => arg is "-h" or "--help" or "help";
 
-        public static bool IsQueryCommand(string command)
-        {
-                return command is "def" or "refs" or "instances" or "members" or "diag" or "batch";
-        }
+        public static bool IsQueryCommand(string command) => command is "def" or "refs" or "instances" or "members" or "diag" or "batch";
 
         public static int WriteCommandError(TextWriter stderr, string message)
         {

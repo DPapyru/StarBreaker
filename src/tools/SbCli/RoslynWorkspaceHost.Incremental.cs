@@ -62,15 +62,11 @@ public sealed partial class RoslynWorkspaceHost
         public void WarmUp()
         {
                 if (_isInMemory)
-                {
                         return;
-                }
 
                 string gameCsproj = Path.Combine(RepoRoot, GameProjectRelativePath);
                 if (!File.Exists(gameCsproj))
-                {
                         return;
-                }
 
                 _ = GetGameCompilation();
                 _ = GetTestsCompilation();
@@ -86,9 +82,7 @@ public sealed partial class RoslynWorkspaceHost
         public bool RefreshFromDisk(IReadOnlyCollection<string>? forceRefreshPaths = null)
         {
                 if (_isInMemory)
-                {
                         return false;
-                }
 
                 HashSet<string>? forcedSet = BuildNormalizedPathSet(forceRefreshPaths);
                 bool gameChanged = RefreshGameState(forcedSet);
@@ -105,9 +99,7 @@ public sealed partial class RoslynWorkspaceHost
         public bool RefreshGameState(HashSet<string>? forcedSet)
         {
                 if (_gameState is null)
-                {
                         return false;
-                }
 
                 bool changed = RefreshProjectState(_gameState, forcedSet, gameReferenceOverride: null);
                 _gameCompilation = _gameState.Compilation;
@@ -117,9 +109,7 @@ public sealed partial class RoslynWorkspaceHost
         public bool RefreshTestsState(HashSet<string>? forcedSet, bool gameChanged)
         {
                 if (_testsState is null)
-                {
                         return false;
-                }
 
                 MetadataReference? newGameRef = gameChanged && _gameCompilation is not null
                         ? _gameCompilation.ToMetadataReference()
@@ -133,27 +123,17 @@ public sealed partial class RoslynWorkspaceHost
         {
                 var map = new Dictionary<string, FileFingerprint>(StringComparer.Ordinal);
                 if (_isInMemory)
-                {
                         return map;
-                }
 
                 if (_gameState is not null)
-                {
                         CaptureProjectStateFingerprint(_gameState, map);
-                }
                 else
-                {
                         CaptureProjectPathFingerprint(GameProjectRelativePath, map);
-                }
 
                 if (_testsState is not null)
-                {
                         CaptureProjectStateFingerprint(_testsState, map);
-                }
                 else
-                {
                         CaptureProjectPathFingerprint(TestsProjectRelativePath, map);
-                }
 
                 return map;
         }
@@ -162,9 +142,7 @@ public sealed partial class RoslynWorkspaceHost
         {
                 string csprojPath = Path.GetFullPath(Path.Combine(RepoRoot, relativeCsprojPath));
                 if (!File.Exists(csprojPath))
-                {
                         return;
-                }
 
                 string projectDir = Path.GetDirectoryName(csprojPath) ?? RepoRoot;
                 string assetsPath = Path.Combine(projectDir, "obj", "project.assets.json");
@@ -207,16 +185,12 @@ public sealed partial class RoslynWorkspaceHost
                 ArgumentNullException.ThrowIfNull(right);
 
                 if (left.Count != right.Count)
-                {
                         return false;
-                }
 
                 foreach (KeyValuePair<string, FileFingerprint> pair in left)
                 {
                         if (!right.TryGetValue(pair.Key, out FileFingerprint other) || other != pair.Value)
-                        {
                                 return false;
-                        }
                 }
 
                 return true;
@@ -338,9 +312,7 @@ public sealed partial class RoslynWorkspaceHost
                 }
 
                 if (toRemoveTrees.Count == 0)
-                {
                         return false;
-                }
 
                 state.Compilation = state.Compilation.RemoveSyntaxTrees(toRemoveTrees);
                 foreach (string path in toRemovePaths)
@@ -357,9 +329,7 @@ public sealed partial class RoslynWorkspaceHost
                 foreach (string path in desiredFiles)
                 {
                         if (state.FileSnapshots.ContainsKey(path))
-                        {
                                 continue;
-                        }
 
                         FileTreeSnapshot snapshot = ParseFileSnapshot(path, state.ParseOptions);
                         state.FileSnapshots[path] = snapshot;
@@ -367,9 +337,7 @@ public sealed partial class RoslynWorkspaceHost
                 }
 
                 if (addedTrees.Count == 0)
-                {
                         return false;
-                }
 
                 state.Compilation = state.Compilation.AddSyntaxTrees(addedTrees);
                 return true;
@@ -385,14 +353,10 @@ public sealed partial class RoslynWorkspaceHost
                 foreach (string path in desiredFiles)
                 {
                         if (!state.FileSnapshots.TryGetValue(path, out FileTreeSnapshot? existing))
-                        {
                                 continue;
-                        }
 
                         if (!NeedsTreeReparse(path, existing, forcedSet))
-                        {
                                 continue;
-                        }
 
                         FileTreeSnapshot updated = ParseFileSnapshot(path, state.ParseOptions);
                         state.Compilation = state.Compilation.ReplaceSyntaxTree(existing.Tree, updated.Tree);
@@ -406,9 +370,7 @@ public sealed partial class RoslynWorkspaceHost
         public static bool NeedsTreeReparse(string path, FileTreeSnapshot existing, HashSet<string>? forcedSet)
         {
                 if (forcedSet is not null && forcedSet.Contains(path))
-                {
                         return true;
-                }
 
                 FileFingerprint current = GetFileFingerprint(path);
                 return current.LastWriteUtcTicks != existing.LastWriteUtcTicks || current.Length != existing.Length;
@@ -420,9 +382,7 @@ public sealed partial class RoslynWorkspaceHost
         )
         {
                 if (newGameReference is null)
-                {
                         return false;
-                }
 
                 state.Compilation = state.GameReferenceUsed is not null
                         ? state.Compilation.ReplaceReference(state.GameReferenceUsed, newGameReference)
@@ -449,9 +409,7 @@ public sealed partial class RoslynWorkspaceHost
                 foreach (string path in referencePaths)
                 {
                         if (ProjectMetadataLoader.IsReplacedReference(path, replacedReferenceFileName))
-                        {
                                 continue;
-                        }
 
                         fingerprints[path] = GetFileFingerprint(path);
                 }
@@ -464,9 +422,7 @@ public sealed partial class RoslynWorkspaceHost
                 foreach (KeyValuePair<string, FileFingerprint> pair in state.ReferenceFingerprints)
                 {
                         if (GetFileFingerprint(pair.Key) != pair.Value)
-                        {
                                 return false;
-                        }
                 }
 
                 return true;
@@ -481,9 +437,7 @@ public sealed partial class RoslynWorkspaceHost
                 foreach (string existing in state.Metadata.CompileFiles)
                 {
                         if (!oldScanned.Contains(existing) && File.Exists(existing))
-                        {
                                 desired.Add(existing);
-                        }
                 }
 
                 return desired.Distinct(StringComparer.Ordinal).OrderBy(p => p, StringComparer.Ordinal).ToList();
@@ -501,9 +455,7 @@ public sealed partial class RoslynWorkspaceHost
         {
                 var info = new FileInfo(filePath);
                 if (!info.Exists)
-                {
                         return default;
-                }
 
                 return new FileFingerprint(info.LastWriteTimeUtc.Ticks, info.Length);
         }
@@ -511,17 +463,13 @@ public sealed partial class RoslynWorkspaceHost
         public static HashSet<string>? BuildNormalizedPathSet(IReadOnlyCollection<string>? paths)
         {
                 if (paths is null || paths.Count == 0)
-                {
                         return null;
-                }
 
                 var set = new HashSet<string>(StringComparer.Ordinal);
                 foreach (string path in paths)
                 {
                         if (!string.IsNullOrWhiteSpace(path))
-                        {
                                 set.Add(Path.GetFullPath(path));
-                        }
                 }
 
                 return set;

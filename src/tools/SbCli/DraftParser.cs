@@ -90,23 +90,17 @@ public static class DraftParser
         public static string? ResolveDraftInputPath(string input, string repoRoot)
         {
                 if (string.IsNullOrWhiteSpace(input))
-                {
                         return null;
-                }
 
                 string cwdCandidate = Path.GetFullPath(input);
                 if (File.Exists(cwdCandidate) || Directory.Exists(cwdCandidate))
-                {
                         return cwdCandidate;
-                }
 
                 if (!Path.IsPathRooted(input) && !string.IsNullOrWhiteSpace(repoRoot))
                 {
                         string repoCandidate = Path.GetFullPath(Path.Combine(repoRoot, input));
                         if (File.Exists(repoCandidate) || Directory.Exists(repoCandidate))
-                        {
                                 return repoCandidate;
-                        }
                 }
 
                 return null;
@@ -119,9 +113,7 @@ public static class DraftParser
                 {
                         string relative = Path.GetRelativePath(directoryPath, fullPath).Replace('\\', '/');
                         if (!HasHiddenRelativeSegment(relative))
-                        {
                                 results.Add(Path.GetFullPath(fullPath));
-                        }
                 }
 
                 results.Sort(StringComparer.Ordinal);
@@ -133,9 +125,7 @@ public static class DraftParser
                 foreach (string segment in relativePosixPath.Split('/'))
                 {
                         if (segment.StartsWith('.'))
-                        {
                                 return true;
-                        }
                 }
 
                 return false;
@@ -144,9 +134,7 @@ public static class DraftParser
         public static void AddUniqueDraftPath(string fullPath, List<string> collected, HashSet<string> seen)
         {
                 if (seen.Add(fullPath))
-                {
                         collected.Add(fullPath);
-                }
         }
 
         public static ParsedDraft? ParseDraftFile(string draftPath, string repoRoot, List<string> errors)
@@ -164,9 +152,7 @@ public static class DraftParser
 
                 FinalizeDraftParse(state);
                 if (errors.Count > errorStartCount || state.TargetRelativePath is null || state.TargetFullPath is null)
-                {
                         return null;
-                }
 
                 return new ParsedDraft(draftPath, state.TargetRelativePath, state.TargetFullPath, state.Operations);
         }
@@ -180,9 +166,7 @@ public static class DraftParser
                 }
 
                 if (string.IsNullOrWhiteSpace(line))
-                {
                         return;
-                }
 
                 string trimmedEnd = line.TrimEnd();
                 if (trimmedEnd == "@end")
@@ -407,9 +391,7 @@ public static class DraftParser
                 }
 
                 if (state.Operations.Count == 0 && state.ActiveKind is null)
-                {
                         state.Errors.Add($"ERR {Path.GetFileName(state.DraftPath)}: draft contains no edit operations");
-                }
         }
 
         public static bool TryValidateTargetPath(
@@ -523,9 +505,7 @@ public static class DraftParser
         public static bool IsDirectivePrefix(string line, string directive)
         {
                 if (!line.StartsWith(directive, StringComparison.Ordinal))
-                {
                         return false;
-                }
 
                 return line.Length == directive.Length || char.IsWhiteSpace(line[directive.Length]);
         }
@@ -533,16 +513,12 @@ public static class DraftParser
         public static List<string> SplitFileLines(string content)
         {
                 if (content.Length == 0)
-                {
                         return new List<string>();
-                }
 
                 string normalized = content.Replace("\r\n", "\n", StringComparison.Ordinal)
                         .Replace("\r", "\n", StringComparison.Ordinal);
                 if (normalized.EndsWith('\n'))
-                {
                         normalized = normalized[..^1];
-                }
 
                 return new List<string>(normalized.Split('\n'));
         }
@@ -551,9 +527,7 @@ public static class DraftParser
         {
                 ArgumentNullException.ThrowIfNull(lines);
                 if (lines.Count == 0)
-                {
                         return string.Empty;
-                }
 
                 return string.Join('\n', lines) + "\n";
         }

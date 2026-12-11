@@ -49,9 +49,7 @@ public static class Program
                         checkedMembers += fileMembers;
                         violations += fileViolations;
                         if (filePeak > peakComplexity)
-                        {
                                 peakComplexity = filePeak;
-                        }
                 }
 
                 Console.WriteLine(
@@ -90,19 +88,13 @@ public static class Program
         public static int ResolveLimit(int? changedCount)
         {
                 if (changedCount is null)
-                {
                         return 18;
-                }
 
                 if (changedCount.Value < 5)
-                {
                         return 9;
-                }
 
                 if (changedCount.Value < 12)
-                {
                         return 14;
-                }
 
                 return 18;
         }
@@ -119,9 +111,7 @@ public static class Program
                         }
 
                         if (Directory.Exists(target))
-                        {
                                 files.AddRange(EnumerateCsFiles(target));
-                        }
                 }
 
                 return files.Distinct(StringComparer.Ordinal).OrderBy(x => x, StringComparer.Ordinal).ToList();
@@ -133,9 +123,7 @@ public static class Program
                 {
                         string normalized = path.Replace('\\', '/');
                         if (normalized.Contains("/obj/", StringComparison.Ordinal) || normalized.Contains("/bin/", StringComparison.Ordinal))
-                        {
                                 continue;
-                        }
 
                         yield return path;
                 }
@@ -152,16 +140,12 @@ public static class Program
                 foreach (SyntaxNode node in root.DescendantNodes())
                 {
                         if (!TryGetMemberBody(node, out string memberName, out SyntaxNode? body))
-                        {
                                 continue;
-                        }
 
                         checkedMembers++;
                         int complexity = CalculateComplexity(body!);
                         if (complexity > peak)
-                        {
                                 peak = complexity;
-                        }
 
                         if (complexity > maxAllowed)
                         {
@@ -221,9 +205,7 @@ public static class Program
                 )
                 {
                         if (IsBranchNode(child))
-                        {
                                 complexity++;
-                        }
                 }
 
                 return complexity;
@@ -232,9 +214,7 @@ public static class Program
         public static bool IsBranchNode(SyntaxNode node)
         {
                 if (node is SwitchExpressionArmSyntax arm)
-                {
                         return arm.Pattern is not DiscardPatternSyntax;
-                }
 
                 return BranchKinds.Contains(node.Kind());
         }

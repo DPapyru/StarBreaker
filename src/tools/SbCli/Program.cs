@@ -31,10 +31,7 @@ public sealed class ParsedCommand
 
 public static partial class Program
 {
-        public static int Main(string[] args)
-        {
-                return Run(args, Console.In, Console.Out, Console.Error);
-        }
+        public static int Main(string[] args) => Run(args, Console.In, Console.Out, Console.Error);
 
         public static int Run(
                 string[] args,
@@ -83,19 +80,13 @@ public static partial class Program
         )
         {
                 if (string.Equals(parsed.Command, "daemon", StringComparison.OrdinalIgnoreCase))
-                {
                         return RunDaemonCommand(parsed, stdout, stderr);
-                }
 
                 if (string.Equals(parsed.Command, "apply", StringComparison.OrdinalIgnoreCase))
-                {
                         return RunApplyCommand(parsed, stdout, stderr, hostOverride);
-                }
 
                 if (!IsQueryCommand(parsed.Command))
-                {
                         return WriteCommandError(stderr, $"Unknown command '{parsed.Command}'.");
-                }
 
                 return RunQueryCommand(rawArgs, parsed, stdin, stdout, stderr, hostOverride);
         }
@@ -114,15 +105,11 @@ public static partial class Program
                 ArgumentNullException.ThrowIfNull(stderr);
 
                 if (args.Length == 0)
-                {
                         return WriteCommandError(stderr, "Empty daemon command.");
-                }
 
                 ParsedCommand parsed = ParseArguments(args, QueryScope.All);
                 if (parsed.Error is not null)
-                {
                         return WriteCommandError(stderr, parsed.Error);
-                }
 
                 try
                 {
@@ -161,15 +148,11 @@ public static partial class Program
                 {
                         string trimmed = rawLine.Trim();
                         if (trimmed.Length == 0 || trimmed.StartsWith('#'))
-                        {
                                 continue;
-                        }
 
                         int lineCode = ExecuteBatchLine(host, batchCommand, trimmed, stdout, stderr);
                         if (lineCode != 0 && exitCode == 0)
-                        {
                                 exitCode = lineCode;
-                        }
                 }
 
                 return exitCode;
@@ -185,9 +168,7 @@ public static partial class Program
         {
                 string[] tokens = SplitCommandLine(line);
                 if (tokens.Length == 0)
-                {
                         return 0;
-                }
 
                 ParsedCommand parsed = ParseArguments(tokens, batchCommand.Scope);
                 if (parsed.Error is not null)
@@ -228,9 +209,7 @@ public static partial class Program
         public static int RunDef(SymbolQueryEngine engine, ParsedCommand parsed, TextWriter stdout, TextWriter stderr)
         {
                 if (parsed.Positionals.Count < 1)
-                {
                         return WriteCommandError(stderr, "Usage: sb def <Symbol> [--scope game|tests|all] [--limit 30]");
-                }
 
                 List<QueryHit> hits = engine.QueryDefinitions(parsed.Positionals[0], parsed.Scope);
                 stdout.Write(CompactFormatter.FormatHits(hits, parsed.Limit));
@@ -240,14 +219,10 @@ public static partial class Program
         public static int RunRefs(SymbolQueryEngine engine, ParsedCommand parsed, TextWriter stdout, TextWriter stderr)
         {
                 if (parsed.Positionals.Count < 1)
-                {
                         return WriteCommandError(stderr, "Usage: sb refs <Symbol> [--kind all|call|type|read|write] [--scope game|tests|all] [--limit 30]");
-                }
 
                 if (!TryParseRefKind(parsed.KindValue, out RefKindFilter kindFilter))
-                {
                         return WriteCommandError(stderr, $"Invalid refs --kind '{parsed.KindValue}'. Expected: all|call|type|read|write.");
-                }
 
                 List<QueryHit> hits = engine.QueryReferences(parsed.Positionals[0], kindFilter, parsed.Scope);
                 stdout.Write(CompactFormatter.FormatHits(hits, parsed.Limit));
@@ -257,9 +232,7 @@ public static partial class Program
         public static int RunInstances(SymbolQueryEngine engine, ParsedCommand parsed, TextWriter stdout, TextWriter stderr)
         {
                 if (parsed.Positionals.Count < 1)
-                {
                         return WriteCommandError(stderr, "Usage: sb instances <TypeName> [--scope game|tests|all] [--limit 30]");
-                }
 
                 List<QueryHit> hits = engine.QueryInstances(parsed.Positionals[0], parsed.Scope);
                 stdout.Write(CompactFormatter.FormatHits(hits, parsed.Limit));
@@ -269,14 +242,10 @@ public static partial class Program
         public static int RunMembers(SymbolQueryEngine engine, ParsedCommand parsed, TextWriter stdout, TextWriter stderr)
         {
                 if (parsed.Positionals.Count < 1)
-                {
                         return WriteCommandError(stderr, "Usage: sb members <TypeName> [--kind all|method|field|prop] [--scope game|tests|all] [--limit 30]");
-                }
 
                 if (!TryParseMemberKind(parsed.KindValue, out MemberKindFilter kindFilter))
-                {
                         return WriteCommandError(stderr, $"Invalid members --kind '{parsed.KindValue}'. Expected: all|method|field|prop.");
-                }
 
                 List<QueryHit> hits = engine.QueryMembers(parsed.Positionals[0], kindFilter, parsed.Scope);
                 stdout.Write(CompactFormatter.FormatHits(hits, parsed.Limit));
@@ -288,9 +257,7 @@ public static partial class Program
                 List<DiagnosticHit> diagnostics = engine.QueryDiagnostics(parsed.Positionals, parsed.Scope);
                 string formatted = CompactFormatter.FormatDiagnostics(diagnostics, parsed.Limit);
                 if (formatted.Length > 0)
-                {
                         stdout.Write(formatted);
-                }
 
                 return diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error) ? 1 : 0;
         }

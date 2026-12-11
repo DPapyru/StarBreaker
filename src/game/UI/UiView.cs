@@ -65,9 +65,7 @@ public sealed class UiView
                                 var origin = parentOrigin + element.Offset;
                                 positioned.Add((element, origin));
                                 if (element.Children is { } children)
-                                {
                                         AddElements(children, origin);
-                                }
                         }
                 }
         }
@@ -91,9 +89,7 @@ public sealed class UiView
         public void CancelRawInputCapture()
         {
                 if (!_isCapturingRawInput)
-                {
                         return;
-                }
 
                 Action? onCancelled = _onRawInputCancelled;
                 ClearRawInputCapture();
@@ -201,9 +197,7 @@ public sealed class UiView
                         SetFocusedElement(IsFocusable(hovered) ? hovered : -1);
                 }
                 else if (pointer is null)
-                {
                         _pressedElement = -1;
-                }
 
                 HandleMouseRelease(hovered);
         }
@@ -220,17 +214,13 @@ public sealed class UiView
                 }
 
                 if (!InputSystem.IsMouseDown(MouseButton.Left))
-                {
                         _pressedElement = -1;
-                }
         }
 
         public void UpdateFocusedElement()
         {
                 if (_focusedElement < 0)
-                {
                         return;
-                }
 
                 if (InputSystem.IsKeyPressed(Keys.Escape))
                 {
@@ -240,9 +230,7 @@ public sealed class UiView
 
                 var onTextInput = _elements[_focusedElement].Element.OnTextInput;
                 if (onTextInput is null)
-                {
                         return;
-                }
 
                 foreach (var character in InputSystem.TextInput)
                 {
@@ -253,9 +241,7 @@ public sealed class UiView
         public bool IsFocusable(int index)
         {
                 if (index < 0)
-                {
                         return false;
-                }
 
                 var element = _elements[index].Element;
                 return element.OnTextInput is not null || element.OnFocusChanged is not null;
@@ -264,17 +250,13 @@ public sealed class UiView
         public void SetFocusedElement(int focused)
         {
                 if (focused == _focusedElement)
-                {
                         return;
-                }
 
                 var previous = _focusedElement;
                 _focusedElement = focused;
 
                 if (previous >= 0)
-                {
                         _elements[previous].Element.OnFocusChanged?.Invoke(false);
-                }
 
                 if (focused < 0)
                 {
@@ -292,9 +274,7 @@ public sealed class UiView
                         InputSystem.BeginTextInput(rect);
                 }
                 else
-                {
                         InputSystem.EndTextInput();
-                }
         }
 
         public void Draw(SpriteBatch spriteBatch)
@@ -311,9 +291,7 @@ public sealed class UiView
                 {
                         var (element, origin) = _elements[index];
                         if (element.HitTest?.Invoke(pointer - origin) == true)
-                        {
                                 return index;
-                        }
                 }
 
                 return -1;
@@ -322,21 +300,15 @@ public sealed class UiView
         public void SetHoveredElement(int hovered)
         {
                 if (hovered == _hoveredElement)
-                {
                         return;
-                }
 
                 var previous = _hoveredElement;
                 _hoveredElement = hovered;
 
                 if (previous >= 0)
-                {
                         _elements[previous].Element.OnMouseLeave?.Invoke();
-                }
 
                 if (hovered >= 0)
-                {
                         _elements[hovered].Element.OnMouseEnter?.Invoke();
-                }
         }
 }

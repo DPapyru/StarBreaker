@@ -41,9 +41,7 @@ public static class InputSystem
         public static void Initialize()
         {
                 if (IsInitialized)
-                {
                         return;
-                }
 
                 TextInputEXT.TextInput += OnTextInput;
                 TextInputEXT.TextEditing += OnTextEditing;
@@ -53,9 +51,7 @@ public static class InputSystem
         public static void Shutdown()
         {
                 if (!IsInitialized)
-                {
                         return;
-                }
 
                 EndTextInput();
                 TextInputEXT.TextInput -= OnTextInput;
@@ -92,15 +88,9 @@ public static class InputSystem
                 TickUpdateCount = 0;
         }
 
-        public static bool IsSameTickSubStep(long tickId)
-        {
-                return HasActiveTickId && tickId == CurrentTickId;
-        }
+        public static bool IsSameTickSubStep(long tickId) => HasActiveTickId && tickId == CurrentTickId;
 
-        public static void Update(bool isActive, Rectangle viewport)
-        {
-                Update(isActive, viewport, Keyboard.GetState(), Mouse.GetState());
-        }
+        public static void Update(bool isActive, Rectangle viewport) => Update(isActive, viewport, Keyboard.GetState(), Mouse.GetState());
 
         public static void Update(
                 bool isActive,
@@ -235,31 +225,18 @@ public static class InputSystem
         {
                 TextInput.Clear();
                 if (isActive)
-                {
                         TextInput.AddRange(PendingTextInput);
-                }
                 else
-                {
                         ClearComposition();
-                }
 
                 PendingTextInput.Clear();
         }
 
-        public static bool IsKeyDown(Keys key)
-        {
-                return CurrentKeyboard.IsKeyDown(key);
-        }
+        public static bool IsKeyDown(Keys key) => CurrentKeyboard.IsKeyDown(key);
 
-        public static bool IsKeyPressed(Keys key)
-        {
-                return CurrentKeyboard.IsKeyDown(key) && PreviousKeyboard.IsKeyUp(key);
-        }
+        public static bool IsKeyPressed(Keys key) => CurrentKeyboard.IsKeyDown(key) && PreviousKeyboard.IsKeyUp(key);
 
-        public static bool IsKeyReleased(Keys key)
-        {
-                return CurrentKeyboard.IsKeyUp(key) && PreviousKeyboard.IsKeyDown(key);
-        }
+        public static bool IsKeyReleased(Keys key) => CurrentKeyboard.IsKeyUp(key) && PreviousKeyboard.IsKeyDown(key);
 
         public static ButtonState GetMouseButtonState(MouseState state, MouseButton button)
         {
@@ -272,10 +249,7 @@ public static class InputSystem
                 };
         }
 
-        public static bool IsMouseDown(MouseButton button)
-        {
-                return GetMouseButtonState(CurrentMouse, button) == ButtonState.Pressed;
-        }
+        public static bool IsMouseDown(MouseButton button) => GetMouseButtonState(CurrentMouse, button) == ButtonState.Pressed;
 
         public static bool IsMousePressed(MouseButton button)
         {
@@ -292,16 +266,12 @@ public static class InputSystem
         public static void BeginTextInput(Rectangle? bounds = null)
         {
                 if (bounds is Rectangle rect && TextInputEXT.WindowHandle != IntPtr.Zero)
-                {
                         TextInputEXT.SetInputRectangle(rect);
-                }
 
                 if (!IsTextInputActive)
                 {
                         if (TextInputEXT.WindowHandle != IntPtr.Zero)
-                        {
                                 TextInputEXT.StartTextInput();
-                        }
 
                         IsTextInputActive = true;
                 }
@@ -314,9 +284,7 @@ public static class InputSystem
                 if (IsTextInputActive)
                 {
                         if (TextInputEXT.WindowHandle != IntPtr.Zero)
-                        {
                                 TextInputEXT.StopTextInput();
-                        }
 
                         IsTextInputActive = false;
                 }
@@ -332,17 +300,13 @@ public static class InputSystem
         public static void OnTextInput(char character)
         {
                 if (IsTextInputActive)
-                {
                         PendingTextInput.Add(character);
-                }
         }
 
         public static void OnTextEditing(string text, int start, int length)
         {
                 if (!IsTextInputActive)
-                {
                         return;
-                }
 
                 CompositionText = text ?? string.Empty;
                 CompositionStart = start;

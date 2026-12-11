@@ -27,10 +27,7 @@ public sealed class EntitySystemTests
         /// <summary>
         /// 在每个测试前将 EntitySystem 重置为默认容量并清空蓝图。
         /// </summary>
-        public EntitySystemTests()
-        {
-                EntitySystem.Initialize(EntitySystem.DefaultCapacity, clearBlueprints: true);
-        }
+        public EntitySystemTests() => EntitySystem.Initialize(EntitySystem.DefaultCapacity, clearBlueprints: true);
 
         /// <summary>
         /// 验证初始化会预分配固定实体池，并在回收后复用原实体实例且递增代数。

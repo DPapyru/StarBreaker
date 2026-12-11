@@ -47,10 +47,7 @@ public static class DaemonProtocol
                 WriteIndented = false,
         };
 
-        public static string GetBuildStamp()
-        {
-                return typeof(Program).Assembly.ManifestModule.ModuleVersionId.ToString("N");
-        }
+        public static string GetBuildStamp() => typeof(Program).Assembly.ManifestModule.ModuleVersionId.ToString("N");
 
         public static string GetDefaultSocketPath(string repoRoot)
         {
@@ -61,17 +58,12 @@ public static class DaemonProtocol
         public static string ResolveSocketPath(string repoRoot, string? socketOverride)
         {
                 if (!string.IsNullOrWhiteSpace(socketOverride))
-                {
                         return Path.GetFullPath(socketOverride);
-                }
 
                 return GetDefaultSocketPath(repoRoot);
         }
 
-        public static string GetPidFilePath(string socketPath)
-        {
-                return socketPath + ".pid";
-        }
+        public static string GetPidFilePath(string socketPath) => socketPath + ".pid";
 
         public static string FormatStatusLine(DaemonResponse status)
         {
@@ -82,17 +74,12 @@ public static class DaemonProtocol
                 );
         }
 
-        public static string Serialize<T>(T value)
-        {
-                return JsonSerializer.Serialize(value, JsonOptions);
-        }
+        public static string Serialize<T>(T value) => JsonSerializer.Serialize(value, JsonOptions);
 
         public static T? Deserialize<T>(string jsonLine)
         {
                 if (string.IsNullOrWhiteSpace(jsonLine))
-                {
                         return default;
-                }
 
                 return JsonSerializer.Deserialize<T>(jsonLine, JsonOptions);
         }
@@ -102,9 +89,7 @@ public static class DaemonProtocol
                 try
                 {
                         if (File.Exists(path))
-                        {
                                 File.Delete(path);
-                        }
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {

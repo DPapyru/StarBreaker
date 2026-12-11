@@ -879,9 +879,7 @@ public sealed class SbCliEditAndDaemonTests
                 while (sw.ElapsedMilliseconds < timeoutMs)
                 {
                         if (condition())
-                        {
                                 return true;
-                        }
 
                         Thread.Sleep(50);
                 }
@@ -935,9 +933,7 @@ public sealed class SbCliEditAndDaemonTests
                         string fullPath = Path.Combine(Root, relativePath);
                         string? dir = Path.GetDirectoryName(fullPath);
                         if (!string.IsNullOrWhiteSpace(dir))
-                        {
                                 Directory.CreateDirectory(dir);
-                        }
 
                         string normalized = content.Replace("\r\n", "\n", StringComparison.Ordinal);
                         File.WriteAllText(fullPath, normalized, DraftEditApplier.Utf8NoBom);
@@ -1069,16 +1065,12 @@ public sealed class SbCliEditAndDaemonTests
                 {
                         var paths = new List<string>();
                         if (AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") is not string tpa)
-                        {
                                 return paths;
-                        }
 
                         foreach (string path in tpa.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
                         {
                                 if (File.Exists(path) && RoslynWorkspaceHost.IsCoreRuntimeAssembly(Path.GetFileName(path)))
-                                {
                                         paths.Add(path);
-                                }
                         }
 
                         return paths.Distinct(StringComparer.Ordinal).OrderBy(p => p, StringComparer.Ordinal).ToList();
@@ -1097,9 +1089,7 @@ public sealed class SbCliEditAndDaemonTests
                         try
                         {
                                 if (Directory.Exists(Root))
-                                {
                                         Directory.Delete(Root, recursive: true);
-                                }
                         }
                         catch (IOException)
                         {

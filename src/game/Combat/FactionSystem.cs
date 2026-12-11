@@ -35,10 +35,7 @@ public static class FactionSystem
         public static readonly Dictionary<(FactionId Attacker, FactionId Defender), FactionRelation> _relations = new();
         public static int _nextFactionId = FirstDynamicId;
 
-        static FactionSystem()
-        {
-                Reset();
-        }
+        static FactionSystem() => Reset();
 
         public static void Reset()
         {
@@ -56,9 +53,7 @@ public static class FactionSystem
         {
                 ArgumentException.ThrowIfNullOrWhiteSpace(name);
                 if (_nameToId.TryGetValue(name, out FactionId existing))
-                {
                         return existing;
-                }
 
                 var factionId = new FactionId(_nextFactionId++);
                 _nameToId.Add(name, factionId);
@@ -77,10 +72,7 @@ public static class FactionSystem
                 return _nameToId.TryGetValue(name, out factionId);
         }
 
-        public static bool TryGetName(FactionId factionId, [NotNullWhen(true)] out string? name)
-        {
-                return _idToName.TryGetValue(factionId, out name);
-        }
+        public static bool TryGetName(FactionId factionId, [NotNullWhen(true)] out string? name) => _idToName.TryGetValue(factionId, out name);
 
         public static void SetRelation(
                 FactionId attacker,
@@ -90,41 +82,28 @@ public static class FactionSystem
         )
         {
                 if (attacker.IsNone)
-                {
                         throw new ArgumentException("FactionId.None cannot have explicit relations.", nameof(attacker));
-                }
 
                 if (defender.IsNone)
-                {
                         throw new ArgumentException("FactionId.None cannot have explicit relations.", nameof(defender));
-                }
 
                 _relations[(attacker, defender)] = relation;
                 if (bidirectional)
-                {
                         _relations[(defender, attacker)] = relation;
-                }
         }
 
         public static FactionRelation GetRelation(FactionId attacker, FactionId defender)
         {
                 if (attacker.IsNone || defender.IsNone)
-                {
                         return FactionRelation.Hostile;
-                }
 
                 if (_relations.TryGetValue((attacker, defender), out FactionRelation relation))
-                {
                         return relation;
-                }
 
                 return attacker == defender ? FactionRelation.Friendly : FactionRelation.Hostile;
         }
 
-        public static bool CanDamage(FactionId attacker, FactionId defender)
-        {
-                return GetRelation(attacker, defender) == FactionRelation.Hostile;
-        }
+        public static bool CanDamage(FactionId attacker, FactionId defender) => GetRelation(attacker, defender) == FactionRelation.Hostile;
 
         public static FactionId GetEntityFaction(Entity entity)
         {
@@ -132,10 +111,7 @@ public static class FactionSystem
                 return entity.TryGetComponent(out FactionComponent? component) ? component.Faction : FactionId.None;
         }
 
-        public static bool CanDamage(Entity attacker, Entity defender)
-        {
-                return CanDamage(GetEntityFaction(attacker), GetEntityFaction(defender));
-        }
+        public static bool CanDamage(Entity attacker, Entity defender) => CanDamage(GetEntityFaction(attacker), GetEntityFaction(defender));
 
         public static void RegisterBuiltIn(string name, FactionId factionId)
         {

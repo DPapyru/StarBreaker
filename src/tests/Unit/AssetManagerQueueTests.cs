@@ -34,35 +34,23 @@ public sealed class AssetManagerQueueTests : IDisposable
                 /// 创建一个可追踪释放次数的队列测试资产。
                 /// </summary>
                 /// <param name="name">资产标识名称。</param>
-                public TrackingQueuedAsset(string name)
-                {
-                        Name = name;
-                }
+                public TrackingQueuedAsset(string name) => Name = name;
 
                 /// <summary>
                 /// 递增释放计数。
                 /// </summary>
-                public void Dispose()
-                {
-                        DisposeCount++;
-                }
+                public void Dispose() => DisposeCount++;
         }
 
         /// <summary>
         /// 在每个测试前重置 AssetManager 静态状态与队列。
         /// </summary>
-        public AssetManagerQueueTests()
-        {
-                AssetManager.Reset();
-        }
+        public AssetManagerQueueTests() => AssetManager.Reset();
 
         /// <summary>
         /// 在每个测试后重置 AssetManager 静态状态与队列。
         /// </summary>
-        public void Dispose()
-        {
-                AssetManager.Reset();
-        }
+        public void Dispose() => AssetManager.Reset();
 
         /// <summary>
         /// 验证 Request 创建 PendingLoad 句柄、同 Key 去重（含加载中与已加载）以及类型不匹配与非法参数严格报错。
@@ -257,9 +245,7 @@ public sealed class AssetManagerQueueTests : IDisposable
                 AssetManager.RegisterLoader<string>(ctx =>
                 {
                         if (ctx.Key == "data/broken" && failBrokenKey)
-                        {
                                 throw new InvalidDataException("corrupt asset payload");
-                        }
 
                         return $"ok:{ctx.Key}";
                 });

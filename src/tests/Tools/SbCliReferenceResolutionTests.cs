@@ -86,9 +86,7 @@ public sealed class SbCliReferenceResolutionTests
                                 builtProjects.Add(projectPath);
                                 string? dir = Path.GetDirectoryName(missingDepDll);
                                 if (!string.IsNullOrWhiteSpace(dir))
-                                {
                                         Directory.CreateDirectory(dir);
-                                }
 
                                 File.WriteAllText(missingDepDll, "built");
                                 return true;
@@ -283,9 +281,7 @@ public sealed class SbCliReferenceResolutionTests
         {
                 string? dir = Path.GetDirectoryName(outputPath);
                 if (!string.IsNullOrWhiteSpace(dir))
-                {
                         Directory.CreateDirectory(dir);
-                }
 
                 SyntaxTree tree = CSharpSyntaxTree.ParseText(source);
                 List<MetadataReference> refs = SbCliEditAndDaemonTests.TempTestWorkspace

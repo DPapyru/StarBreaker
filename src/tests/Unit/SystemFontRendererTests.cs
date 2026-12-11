@@ -21,18 +21,12 @@ public sealed class SystemFontRendererTests : IDisposable
         /// <summary>
         /// 在每个测试执行前重置 AssetManager 静态状态，避免根目录配置相互干扰。
         /// </summary>
-        public SystemFontRendererTests()
-        {
-                AssetManager.Reset();
-        }
+        public SystemFontRendererTests() => AssetManager.Reset();
 
         /// <summary>
         /// 在每个测试执行后重置 AssetManager 静态状态。
         /// </summary>
-        public void Dispose()
-        {
-                AssetManager.Reset();
-        }
+        public void Dispose() => AssetManager.Reset();
         /// <summary>
         /// 验证本地 assets 字体覆盖路径优先级高于额外候选与系统字体路径。
         /// </summary>
@@ -81,9 +75,7 @@ public sealed class SystemFontRendererTests : IDisposable
                 finally
                 {
                         if (Directory.Exists(tempRoot))
-                        {
                                 Directory.Delete(tempRoot, recursive: true);
-                        }
                 }
         }
 
@@ -156,17 +148,13 @@ public sealed class SystemFontRendererTests : IDisposable
                 foreach (string candidate in SystemFontRenderer.EnumerateCandidatePaths())
                 {
                         if (!File.Exists(candidate))
-                        {
                                 continue;
-                        }
 
                         try
                         {
                                 byte[] bytes = File.ReadAllBytes(candidate);
                                 if (bytes.Length == 0)
-                                {
                                         continue;
-                                }
 
                                 using var fontSystem = new FontSystem();
                                 fontSystem.AddFont(bytes);
@@ -217,9 +205,7 @@ public sealed class SystemFontRendererTests : IDisposable
                         "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"
                 );
                 if (cjkOnlyBytes is null || asciiOnlyBytes is null)
-                {
                         return;
-                }
 
                 const string cjkPath = "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf";
                 const string asciiPath = "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf";
@@ -269,9 +255,7 @@ public sealed class SystemFontRendererTests : IDisposable
                         "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
                 );
                 if (cjkOnlyBytes is null || asciiOnlyBytes is null)
-                {
                         return;
-                }
 
                 string baseDir = Path.Combine(Path.GetTempPath(), "sb-local-fallback");
                 string localFontPath = Path.Combine(baseDir, "assets", "fonts", "font.ttf");
@@ -307,9 +291,7 @@ public sealed class SystemFontRendererTests : IDisposable
                         @"C:\Windows\Fonts\arial.ttf"
                 );
                 if (ttfBytes is null)
-                {
                         return;
-                }
 
                 byte[] syntheticTtc = WrapSingleTtfAsTtc(ttfBytes);
                 byte[]? extracted = SystemFontRenderer.ExtractTtcFont(syntheticTtc);
@@ -329,9 +311,7 @@ public sealed class SystemFontRendererTests : IDisposable
         {
                 List<SystemFontRenderer.LoadedFontEntry> entries = SystemFontRenderer.SelectStartupFonts();
                 if (entries.Count == 0)
-                {
                         return;
-                }
 
                 using var fontSystem = new FontSystem();
                 foreach (SystemFontRenderer.LoadedFontEntry entry in entries)
@@ -398,9 +378,7 @@ public sealed class SystemFontRendererTests : IDisposable
                 finally
                 {
                         if (Directory.Exists(tempAssetsRoot))
-                        {
                                 Directory.Delete(tempAssetsRoot, recursive: true);
-                        }
                 }
         }
 
@@ -470,9 +448,7 @@ public sealed class SystemFontRendererTests : IDisposable
                 finally
                 {
                         if (Directory.Exists(tempAssetsRoot))
-                        {
                                 Directory.Delete(tempAssetsRoot, recursive: true);
-                        }
                 }
         }
 
@@ -481,9 +457,7 @@ public sealed class SystemFontRendererTests : IDisposable
                 foreach (string path in paths)
                 {
                         if (File.Exists(path))
-                        {
                                 return File.ReadAllBytes(path);
-                        }
                 }
 
                 return null;

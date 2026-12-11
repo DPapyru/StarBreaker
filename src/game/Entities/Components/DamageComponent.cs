@@ -21,9 +21,7 @@ public sealed class DamageComponent
         public DamageComponent(bool enabled = false)
         {
                 if (enabled)
-                {
                         BeginAttack();
-                }
         }
 
         public DamageComponent(
@@ -41,9 +39,7 @@ public sealed class DamageComponent
                 IgnoreFaction = ignoreFaction;
                 Entries.Add(entry);
                 if (enabled)
-                {
                         BeginAttack();
-                }
         }
 
         public long BeginAttack()
@@ -61,20 +57,11 @@ public sealed class DamageComponent
                 return CurrentHitId;
         }
 
-        public void EndAttack()
-        {
-                Enabled = false;
-        }
+        public void EndAttack() => Enabled = false;
 
-        public void AddEntry(in DamageEntry entry)
-        {
-                Entries.Add(entry);
-        }
+        public void AddEntry(in DamageEntry entry) => Entries.Add(entry);
 
-        public void ClearEntries()
-        {
-                Entries.Clear();
-        }
+        public void ClearEntries() => Entries.Clear();
 
         public void StackMultiplicativeBonus(float factor)
         {

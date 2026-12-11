@@ -390,10 +390,7 @@ public sealed class UiTests
                 Assert.Null(capturedMouse);
         }
 
-        private static void StepFrame(UiView view, int x, int y, ButtonState left)
-        {
-                StepFrame(view, x, y, left, ButtonState.Released);
-        }
+        private static void StepFrame(UiView view, int x, int y, ButtonState left) => StepFrame(view, x, y, left, ButtonState.Released);
 
         private static void StepFrame(
                 UiView view,

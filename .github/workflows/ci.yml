@@ -51,8 +51,16 @@ jobs:
       - name: Verify test formatting
         run: dotnet format src/tests/StarBreaker.Tests.csproj --no-restore --verify-no-changes
 
+      - name: Verify tool formatting
+        run: |
+          dotnet format src/tools/SbCli/SbCli.csproj --no-restore --verify-no-changes
+          dotnet format .github/tools/StyleCheck/StyleCheck.csproj --no-restore --verify-no-changes
+
       - name: Build solution Release with strict lint
         run: dotnet build StarBreaker.sln -c Release --no-restore
+
+      - name: Check branch braces and single-line if style
+        run: dotnet run --project .github/tools/StyleCheck/StyleCheck.csproj -c Release --no-build -- src/game src/tests src/tools .github/tools
 
       - name: Run tests
         run: dotnet test StarBreaker.sln -c Release --no-build --verbosity normal

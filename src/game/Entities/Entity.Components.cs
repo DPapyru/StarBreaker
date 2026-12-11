@@ -14,9 +14,7 @@ public partial class Entity
         {
                 ArgumentNullException.ThrowIfNull(component);
                 if (HasExactComponent(component.GetType()))
-                {
                         throw new InvalidOperationException($"Entity already contains component '{component.GetType().Name}'.");
-                }
 
                 _components.Add(component);
                 return component;
@@ -48,9 +46,7 @@ public partial class Entity
         public T GetComponent<T>() where T : class
         {
                 if (TryGetComponent(out T? component))
-                {
                         return component;
-                }
 
                 throw new InvalidOperationException($"Component '{typeof(T).Name}' not found on entity.");
         }
@@ -72,19 +68,14 @@ public partial class Entity
                 return removed;
         }
 
-        public void ClearComponents()
-        {
-                _components.Clear();
-        }
+        public void ClearComponents() => _components.Clear();
 
         public bool HasExactComponent(Type componentType)
         {
                 for (int i = 0; i < _components.Count; ++i)
                 {
                         if (_components[i].GetType() == componentType)
-                        {
                                 return true;
-                        }
                 }
 
                 return false;
@@ -95,9 +86,7 @@ public partial class Entity
                 for (int i = _components.Count - 1; i >= 0; --i)
                 {
                         if (_components[i].GetType() == componentType)
-                        {
                                 _components.RemoveAt(i);
-                        }
                 }
         }
 }

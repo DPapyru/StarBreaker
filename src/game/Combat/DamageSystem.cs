@@ -19,14 +19,10 @@ public static class DamageSystem
         public static DamageApplyResult TryApplyAttack(Entity attacker, Entity defender)
         {
                 if (!TryGetCombatParticipants(attacker, defender, out DamageComponent? damage, out HealthComponent? health))
-                {
                         return default;
-                }
 
                 if (!CanAcceptCombatHit(attacker, defender, damage, health))
-                {
                         return default;
-                }
 
                 defender.TryGetComponent(out DefenseComponent? defense);
                 DamageCalculationResult calc = CalculateDamage(damage, defense);
@@ -51,9 +47,7 @@ public static class DamageSystem
                 results?.Clear();
 
                 if (!TryGetOverlapAttackComponents(attacker, out ColliderComponent? collider))
-                {
                         return 0;
-                }
 
                 int overlapCount = collider.CollectOverlaps(attacker, overlapBuffer);
                 int hitCount = 0;
@@ -61,9 +55,7 @@ public static class DamageSystem
                 {
                         DamageApplyResult result = TryApplyAttack(attacker, overlapBuffer[i]);
                         if (!result.HitAccepted)
-                        {
                                 continue;
-                        }
 
                         results?.Add(result);
                         hitCount++;
@@ -80,9 +72,7 @@ public static class DamageSystem
                 {
                         Entity entity = active[i];
                         if (IsDeadCombatant(entity) && EntitySystem.Despawn(entity))
-                        {
                                 despawned++;
-                        }
                 }
 
                 return despawned;
@@ -112,9 +102,7 @@ public static class DamageSystem
                 }
 
                 if (!defender.TryGetComponent(out health))
-                {
                         return false;
-                }
 
                 return true;
         }
@@ -127,9 +115,7 @@ public static class DamageSystem
         )
         {
                 if (!damage.IgnoreFaction && !FactionSystem.CanDamage(attacker, defender))
-                {
                         return false;
-                }
 
                 return health.CanAcceptHit(damage.CurrentHitId);
         }
@@ -164,10 +150,7 @@ public static class DamageSystem
         public static DamageCalculationResult CalculateDamage(
                 DamageComponent damage,
                 DefenseComponent? defense = null
-        )
-        {
-                return CalculateDamageCore(damage, defense, null);
-        }
+        ) => CalculateDamageCore(damage, defense, null);
 
         public static DamageCalculationResult CalculateDamage(
                 DamageComponent damage,
@@ -202,9 +185,7 @@ public static class DamageSystem
                         entryResults?.Add(entryResult);
                         totalDamage += entryResult.FinalDamage;
                         if (entryResult.Type == DamageType.Physical)
-                        {
                                 physicalDamage += entryResult.FinalDamage;
-                        }
                 }
 
                 return new DamageCalculationResult(
@@ -242,14 +223,10 @@ public static class DamageSystem
         )
         {
                 if (pierceLevel <= 0 || pierceLevel < defenseLevel)
-                {
                         return inputDamage - defenseValue;
-                }
 
                 if (pierceLevel == defenseLevel)
-                {
                         return inputDamage * 0.5f;
-                }
 
                 return inputDamage;
         }

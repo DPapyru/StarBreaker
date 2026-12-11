@@ -21,18 +21,14 @@ public static partial class Program
         )
         {
                 if (hostOverride is not null)
-                {
                         return RunQueryInProcess(hostOverride, parsed, stdin, stdout, stderr);
-                }
 
                 string? bufferedStdin = string.Equals(parsed.Command, "batch", StringComparison.OrdinalIgnoreCase)
                         ? stdin.ReadToEnd()
                         : null;
 
                 if (!parsed.NoDaemon && TryExecuteQueryViaDaemon(rawArgs, parsed, bufferedStdin, stdout, stderr, out int daemonExit))
-                {
                         return daemonExit;
-                }
 
                 RoslynWorkspaceHost host = RoslynWorkspaceHost.CreateFromDisk(parsed.RepoRoot);
                 using var effectiveStdin = new StringReader(bufferedStdin ?? string.Empty);
@@ -48,14 +44,10 @@ public static partial class Program
         )
         {
                 if (parsed.ExpectRev.HasValue && parsed.ExpectRev.Value != host.Revision)
-                {
                         stdout.WriteLine("[stale]");
-                }
 
                 if (string.Equals(parsed.Command, "batch", StringComparison.OrdinalIgnoreCase))
-                {
                         return ExecuteBatch(host, parsed, stdin, stdout, stderr);
-                }
 
                 return ExecuteSingleCommand(host, parsed, stdout, stderr);
         }
@@ -89,14 +81,10 @@ public static partial class Program
                 }
 
                 if (response.Stdout.Length > 0)
-                {
                         stdout.Write(response.Stdout);
-                }
 
                 if (response.Stderr.Length > 0)
-                {
                         stderr.Write(response.Stderr);
-                }
 
                 exitCode = response.ExitCode;
                 return true;
@@ -136,9 +124,7 @@ public static partial class Program
                 }
 
                 if (parsed.NoDiag)
-                {
                         return 0;
-                }
 
                 return RunPostApplyDiagnostics(repoRoot, parsed, applyResult, stdout, stderr, hostOverride);
         }
@@ -156,9 +142,7 @@ public static partial class Program
                         .Where(IsCSharpPath)
                         .ToList();
                 if (csRelativePaths.Count == 0)
-                {
                         return 0;
-                }
 
                 List<string> csFullPaths = applyResult.AppliedTargetFullPaths
                         .Where(IsCSharpPath)
@@ -214,14 +198,10 @@ public static partial class Program
                 }
 
                 if (response.Stdout.Length > 0)
-                {
                         stdout.Write(response.Stdout);
-                }
 
                 if (response.Stderr.Length > 0)
-                {
                         stderr.Write(response.Stderr);
-                }
 
                 exitCode = response.ExitCode != 0 && parsed.StrictExit ? 1 : 0;
                 return true;
@@ -239,9 +219,7 @@ public static partial class Program
                 List<DiagnosticHit> diagnostics = engine.QueryDiagnostics(csRelativePaths, diagScope);
                 string formatted = CompactFormatter.FormatDiagnostics(diagnostics, parsed.Limit);
                 if (formatted.Length > 0)
-                {
                         stdout.Write(formatted);
-                }
 
                 bool hasErrors = diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error);
                 return hasErrors && parsed.StrictExit ? 1 : 0;
@@ -280,9 +258,7 @@ public static partial class Program
         {
                 int idleSeconds = parsed.IdleSeconds ?? DaemonProtocol.DefaultIdleSeconds;
                 if (parsed.Foreground)
-                {
                         return DaemonServer.RunForeground(repoRoot, socketPath, idleSeconds);
-                }
 
                 DaemonResponse? status = DaemonClient.EnsureRunning(repoRoot, socketPath, idleSeconds);
                 if (status is null)
@@ -318,14 +294,10 @@ public static partial class Program
         public static string ResolveApplyRepoRoot(ParsedCommand parsed, RoslynWorkspaceHost? hostOverride)
         {
                 if (!string.IsNullOrWhiteSpace(parsed.RepoRoot))
-                {
                         return Path.GetFullPath(parsed.RepoRoot);
-                }
 
                 if (hostOverride is not null && !string.IsNullOrWhiteSpace(hostOverride.RepoRoot))
-                {
                         return hostOverride.RepoRoot;
-                }
 
                 return ProjectMetadataLoader.FindRepoRoot();
         }
@@ -340,21 +312,15 @@ public static partial class Program
         public static QueryScope ResolveApplyDiagScope(ParsedCommand parsed, IReadOnlyList<string> csRelativePaths)
         {
                 if (parsed.HasExplicitScope)
-                {
                         return parsed.Scope;
-                }
 
                 bool allGame = csRelativePaths.All(p => p.StartsWith("src/game/", StringComparison.OrdinalIgnoreCase));
                 if (allGame)
-                {
                         return QueryScope.Game;
-                }
 
                 bool allTests = csRelativePaths.All(p => p.StartsWith("src/tests/", StringComparison.OrdinalIgnoreCase));
                 if (allTests)
-                {
                         return QueryScope.Tests;
-                }
 
                 return QueryScope.All;
         }
@@ -383,8 +349,5 @@ public static partial class Program
                 };
         }
 
-        public static bool IsCSharpPath(string path)
-        {
-                return path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase);
-        }
+        public static bool IsCSharpPath(string path) => path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase);
 }

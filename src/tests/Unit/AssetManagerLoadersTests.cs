@@ -53,10 +53,7 @@ public sealed class AssetManagerLoadersTests : IDisposable
         /// <summary>
         /// 在每个测试执行前重置 AssetManager 静态状态。
         /// </summary>
-        public AssetManagerLoadersTests()
-        {
-                AssetManager.Reset();
-        }
+        public AssetManagerLoadersTests() => AssetManager.Reset();
 
         /// <summary>
         /// 在每个测试执行后重置 AssetManager 状态并清理测试期间创建的临时目录。
@@ -68,9 +65,7 @@ public sealed class AssetManagerLoadersTests : IDisposable
                 {
                         string directory = _tempDirectories[i];
                         if (Directory.Exists(directory))
-                        {
                                 Directory.Delete(directory, recursive: true);
-                        }
                 }
         }
 
@@ -302,9 +297,7 @@ public sealed class AssetManagerLoadersTests : IDisposable
                 string fullPath = Path.Combine(rootDir, relativePath);
                 string? parent = Path.GetDirectoryName(fullPath);
                 if (!string.IsNullOrEmpty(parent))
-                {
                         Directory.CreateDirectory(parent);
-                }
 
                 File.WriteAllBytes(fullPath, bytes);
         }
@@ -314,9 +307,7 @@ public sealed class AssetManagerLoadersTests : IDisposable
                 string fullPath = Path.Combine(rootDir, relativePath);
                 string? parent = Path.GetDirectoryName(fullPath);
                 if (!string.IsNullOrEmpty(parent))
-                {
                         Directory.CreateDirectory(parent);
-                }
 
                 File.WriteAllText(fullPath, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
         }

@@ -33,35 +33,23 @@ public sealed class AssetManagerCoreTests : IDisposable
                 /// 创建一个可追踪释放次数的测试资产实例。
                 /// </summary>
                 /// <param name="name">资产标识名称。</param>
-                public TrackingDisposableAsset(string name)
-                {
-                        Name = name;
-                }
+                public TrackingDisposableAsset(string name) => Name = name;
 
                 /// <summary>
                 /// 递增释放计数以验证 AssetManager 的释放行为。
                 /// </summary>
-                public void Dispose()
-                {
-                        DisposeCount++;
-                }
+                public void Dispose() => DisposeCount++;
         }
 
         /// <summary>
         /// 在每个测试前重置 AssetManager 静态状态。
         /// </summary>
-        public AssetManagerCoreTests()
-        {
-                AssetManager.Reset();
-        }
+        public AssetManagerCoreTests() => AssetManager.Reset();
 
         /// <summary>
         /// 在每个测试后重置 AssetManager 静态状态，避免污染其它测试。
         /// </summary>
-        public void Dispose()
-        {
-                AssetManager.Reset();
-        }
+        public void Dispose() => AssetManager.Reset();
 
         /// <summary>
         /// 验证 Asset 的 Bit 状态位在 PendingLoad、Loading、Loaded、Failed 与 Unloaded 间的严格流转及值访问约束。
@@ -269,9 +257,7 @@ public sealed class AssetManagerCoreTests : IDisposable
                 AssetManager.RegisterLoader<string>(_ =>
                 {
                         if (shouldFail)
-                        {
                                 throw new IOException("first attempt failed");
-                        }
 
                         return "recovered";
                 });
@@ -504,15 +490,11 @@ public sealed class AssetManagerCoreTests : IDisposable
                 finally
                 {
                         if (Directory.Exists(tempRoot))
-                        {
                                 Directory.Delete(tempRoot, recursive: true);
-                        }
 
                         string? isolatedParent = Directory.GetParent(isolatedDir)?.FullName;
                         if (isolatedParent is not null && Directory.Exists(isolatedParent))
-                        {
                                 Directory.Delete(isolatedParent, recursive: true);
-                        }
                 }
         }
 }

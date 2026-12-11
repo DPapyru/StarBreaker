@@ -24,9 +24,7 @@ public sealed class TileColliderComponent
         public TileColliderComponent(Vector2 size, Vector2 offset = default, int maxStepUp = 1)
         {
                 if (size.X <= 0f || size.Y <= 0f)
-                {
                         throw new ArgumentOutOfRangeException(nameof(size));
-                }
 
                 ArgumentOutOfRangeException.ThrowIfNegative(maxStepUp);
                 Size = size;
@@ -49,9 +47,7 @@ public sealed class TileColliderComponent
                 bool hitX = MoveAxisX(entity, map, delta.X);
                 bool hitY = MoveAxisY(entity, map, delta.Y);
                 if (AutoUpdateElevation)
-                {
                         UpdateElevation(entity, map);
-                }
 
                 return new TileMoveResult(entity.Position - start, hitX, hitY);
         }
@@ -59,9 +55,7 @@ public sealed class TileColliderComponent
         public bool MoveAxisX(Entity entity, TileMap map, float deltaX)
         {
                 if (deltaX == 0f)
-                {
                         return false;
-                }
 
                 float oldX = entity.Position.X;
                 float targetX = oldX + deltaX;
@@ -80,9 +74,7 @@ public sealed class TileColliderComponent
                         for (int tx = minTx; tx <= maxTx; ++tx)
                         {
                                 if (!IsCellBlocked(map, tx, ty))
-                                {
                                         continue;
-                                }
 
                                 hit = true;
                                 resolvedX = ClampBlockedX(oldX, targetX, resolvedX, tx, map.TileSize);
@@ -96,9 +88,7 @@ public sealed class TileColliderComponent
         public bool MoveAxisY(Entity entity, TileMap map, float deltaY)
         {
                 if (deltaY == 0f)
-                {
                         return false;
-                }
 
                 float oldY = entity.Position.Y;
                 float targetY = oldY + deltaY;
@@ -117,9 +107,7 @@ public sealed class TileColliderComponent
                         for (int tx = minTx; tx <= maxTx; ++tx)
                         {
                                 if (!IsCellBlocked(map, tx, ty))
-                                {
                                         continue;
-                                }
 
                                 hit = true;
                                 resolvedY = ClampBlockedY(oldY, targetY, resolvedY, ty, map.TileSize);
@@ -157,20 +145,14 @@ public sealed class TileColliderComponent
         public bool IsCellBlocked(TileMap map, int tx, int ty)
         {
                 if (!map.InBounds(tx, ty))
-                {
                         return BlockOutOfBounds;
-                }
 
                 ref readonly Tile tile = ref map.GetTileRef(tx, ty);
                 if (BlockVoidTiles && tile.Id == 0)
-                {
                         return true;
-                }
 
                 if (tile.Z > CurrentElevation + MaxStepUp)
-                {
                         return true;
-                }
 
                 return CustomTileBlocked?.Invoke(tile, CurrentElevation) == true;
         }
@@ -181,8 +163,6 @@ public sealed class TileColliderComponent
                 int tx = TileMap.FloorDiv((int)MathF.Floor(center.X), map.TileSize);
                 int ty = TileMap.FloorDiv((int)MathF.Floor(center.Y), map.TileSize);
                 if (map.InBounds(tx, ty) && !IsCellBlocked(map, tx, ty))
-                {
                         CurrentElevation = map.GetTileRef(tx, ty).Z;
-                }
         }
 }

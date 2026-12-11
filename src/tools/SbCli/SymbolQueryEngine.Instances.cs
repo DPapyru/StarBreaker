@@ -27,9 +27,7 @@ public sealed partial class SymbolQueryEngine
                 IReadOnlyList<LoadedProject> allProjects = Host.GetAllProjects(scope);
                 HashSet<INamedTypeSymbol> targetTypes = ResolveTargetTypes(typeName, allProjects);
                 if (targetTypes.Count == 0)
-                {
                         return new List<QueryHit>();
-                }
 
                 HashSet<ISymbol> producerMethods = CollectProducerMethods(allProjects, targetTypes);
                 var buckets = new InstanceHitBuckets();
@@ -99,16 +97,11 @@ public sealed partial class SymbolQueryEngine
                 foreach (IMethodSymbol method in type.GetMembers().OfType<IMethodSymbol>())
                 {
                         if (IsProducerCandidate(method) && TryGetProducedType(method, targetTypes, out _))
-                        {
                                 producers.Add(NormalizeSymbol(method));
-                        }
                 }
         }
 
-        public static bool IsProducerCandidate(IMethodSymbol method)
-        {
-                return !method.IsImplicitlyDeclared && method.MethodKind == MethodKind.Ordinary;
-        }
+        public static bool IsProducerCandidate(IMethodSymbol method) => !method.IsImplicitlyDeclared && method.MethodKind == MethodKind.Ordinary;
 
         public static bool TryGetProducedType(
                 IMethodSymbol method,
@@ -145,9 +138,7 @@ public sealed partial class SymbolQueryEngine
                 foreach (SyntaxTree tree in compilation.SyntaxTrees)
                 {
                         if (!Host.IsWithinRepo(tree.FilePath))
-                        {
                                 continue;
-                        }
 
                         SemanticModel model = compilation.GetSemanticModel(tree);
                         ScanTreeInstances(tree, tree.GetRoot(), model, targetTypes, producerMethods, buckets);
@@ -209,9 +200,7 @@ public sealed partial class SymbolQueryEngine
         {
                 ITypeSymbol? createdType = model.GetTypeInfo(creation).Type;
                 if (!IsAssignableToAnyTarget(createdType, targetTypes))
-                {
                         return;
-                }
 
                 string label = $"[{CompactFormatter.FormatShortType(createdType!)}]";
                 AddInstanceHit(tree, creation.GetLocation(), "NEW", label, includeSnippet: true, buckets.NewHits, buckets.SeenKeys);
@@ -228,14 +217,10 @@ public sealed partial class SymbolQueryEngine
         {
                 IMethodSymbol? method = model.GetDeclaredSymbol(methodDecl);
                 if (method is null || !producerMethods.Contains(NormalizeSymbol(method)))
-                {
                         return;
-                }
 
                 if (!TryGetProducedType(method, targetTypes, out ITypeSymbol? producedType) || producedType is null)
-                {
                         return;
-                }
 
                 string label = $"[{CompactFormatter.FormatShortType(producedType)}] {CompactFormatter.FormatSymbolSignature(method)}";
                 AddInstanceHit(tree, methodDecl.Identifier.GetLocation(), "PROD", label, includeSnippet: false, buckets.ProdHits, buckets.SeenKeys);
@@ -251,23 +236,17 @@ public sealed partial class SymbolQueryEngine
         )
         {
                 if (model.GetSymbolInfo(invocation).Symbol is not IMethodSymbol invoked)
-                {
                         return;
-                }
 
                 bool isKnownProducer = producerMethods.Contains(NormalizeSymbol(invoked));
                 bool isSourceGenericProducer = invoked.IsGenericMethod
                         && invoked.Locations.Any(l => l.IsInSource)
                         && TryGetProducedType(invoked, targetTypes, out _);
                 if (!isKnownProducer && !isSourceGenericProducer)
-                {
                         return;
-                }
 
                 if (!TryGetProducedType(invoked, targetTypes, out ITypeSymbol? producedType) || producedType is null)
-                {
                         return;
-                }
 
                 string methodLabel = $"{invoked.ContainingType.Name}.{invoked.Name}";
                 string label = $"[{CompactFormatter.FormatShortType(producedType)}] {methodLabel}";
@@ -283,23 +262,17 @@ public sealed partial class SymbolQueryEngine
         )
         {
                 if (!TryResolveVariableNodeType(node, model, out ITypeSymbol? varType, out Location? location))
-                {
                         return;
-                }
 
                 if (!IsAssignableToAnyTarget(varType, targetTypes) || location is null)
-                {
                         return;
-                }
 
                 FileLinePositionSpan span = location.GetLineSpan();
                 string relPath = Host.ToRepoRelativePath(tree.FilePath);
                 int line = span.StartLinePosition.Line + 1;
                 string lineKey = $"{relPath}|{line}";
                 if (!buckets.SeenVarLines.Add(lineKey))
-                {
                         return;
-                }
 
                 string label = $"[{CompactFormatter.FormatShortType(varType!)}]";
                 string snippet = CompactFormatter.ExtractLineSnippet(tree, span.StartLinePosition.Line);
@@ -409,9 +382,7 @@ public sealed partial class SymbolQueryEngine
                 int column = span.StartLinePosition.Character + 1;
                 string key = $"{category}|{label}|{relPath}|{line}|{column}";
                 if (!seenKeys.Add(key))
-                {
                         return;
-                }
 
                 string snippet = includeSnippet
                         ? CompactFormatter.ExtractLineSnippet(tree, span.StartLinePosition.Line)
@@ -422,22 +393,16 @@ public sealed partial class SymbolQueryEngine
         public static bool IsAssignableToAnyTarget(ITypeSymbol? candidate, HashSet<INamedTypeSymbol> targetTypes)
         {
                 if (candidate is not INamedTypeSymbol named)
-                {
                         return false;
-                }
 
                 INamedTypeSymbol unwrapped = UnwrapNullableValueType(named);
                 if (IsTypeOrBaseMatch(unwrapped, targetTypes))
-                {
                         return true;
-                }
 
                 foreach (INamedTypeSymbol iface in unwrapped.AllInterfaces)
                 {
                         if (targetTypes.Contains(iface.OriginalDefinition))
-                        {
                                 return true;
-                        }
                 }
 
                 return false;
@@ -449,9 +414,7 @@ public sealed partial class SymbolQueryEngine
                 while (current is not null)
                 {
                         if (targetTypes.Contains(current.OriginalDefinition))
-                        {
                                 return true;
-                        }
 
                         current = current.BaseType;
                 }

@@ -47,9 +47,7 @@ public sealed class TileMap
 
                 int total = checked(width * height);
                 if (_tiles.Length < total)
-                {
                         _tiles = GC.AllocateUninitializedArray<Tile>(total);
-                }
 
                 Width = width;
                 Height = height;
@@ -92,9 +90,7 @@ public sealed class TileMap
         {
                 _tiles[y * Width + x] = new Tile(id, z);
                 if (z > MaxZ)
-                {
                         MaxZ = z;
-                }
         }
 
         public int GetElevation(int x, int y) => InBounds(x, y) ? _tiles[y * Width + x].Z : 0;
@@ -106,9 +102,7 @@ public sealed class TileMap
                 for (int i = 0; i < span.Length; ++i)
                 {
                         if (span[i].Z > maxZ)
-                        {
                                 maxZ = span[i].Z;
-                        }
                 }
 
                 MaxZ = maxZ;
@@ -171,9 +165,7 @@ public sealed class TileMap
                         {
                                 ref readonly Tile tile = ref row[i];
                                 if (tile.Id == 0)
-                                {
                                         continue;
-                                }
 
                                 int x = visible.Left + i;
                                 int screenX = x * TileSize - worldViewport.X;

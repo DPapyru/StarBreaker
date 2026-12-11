@@ -32,9 +32,7 @@ public sealed class HealthComponent
         {
                 ArgumentOutOfRangeException.ThrowIfNegative(dt);
                 if (InvulnerabilityRemaining <= 0f)
-                {
                         return;
-                }
 
                 InvulnerabilityRemaining = MathF.Max(0f, InvulnerabilityRemaining - dt);
         }
@@ -42,14 +40,10 @@ public sealed class HealthComponent
         public bool CanAcceptHit(long hitId = 0)
         {
                 if (!IsAlive || IsInvulnerable)
-                {
                         return false;
-                }
 
                 if (hitId > 0 && HasRecordedHit(hitId))
-                {
                         return false;
-                }
 
                 return true;
         }
@@ -58,9 +52,7 @@ public sealed class HealthComponent
         {
                 ArgumentOutOfRangeException.ThrowIfNegative(amount);
                 if (!IsAlive || amount == 0)
-                {
                         return 0;
-                }
 
                 int deducted = Math.Min(CurrentHealth, amount);
                 CurrentHealth -= deducted;
@@ -73,21 +65,15 @@ public sealed class HealthComponent
                 ArgumentOutOfRangeException.ThrowIfNegative(invulnerabilityDuration);
 
                 if (!CanAcceptHit(hitId))
-                {
                         return 0;
-                }
 
                 int applied = Math.Min(CurrentHealth, amount);
                 CurrentHealth -= applied;
                 if (hitId > 0)
-                {
                         RecordHit(hitId);
-                }
 
                 if (applied > 0)
-                {
                         ApplyInvulnerability(invulnerabilityDuration);
-                }
 
                 return applied;
         }
@@ -98,18 +84,14 @@ public sealed class HealthComponent
                         ? invulnerabilityDuration
                         : DefaultInvulnerabilityDuration;
                 if (invuln > 0f)
-                {
                         InvulnerabilityRemaining = MathF.Max(InvulnerabilityRemaining, invuln);
-                }
         }
 
         public int Heal(int amount)
         {
                 ArgumentOutOfRangeException.ThrowIfNegative(amount);
                 if (!IsAlive || amount == 0)
-                {
                         return 0;
-                }
 
                 int healed = Math.Min(MaxHealth - CurrentHealth, amount);
                 CurrentHealth += healed;
@@ -138,16 +120,12 @@ public sealed class HealthComponent
         public bool HasRecordedHit(long hitId)
         {
                 if (hitId <= 0)
-                {
                         return false;
-                }
 
                 for (int i = 0; i < _recentHitIds.Length; ++i)
                 {
                         if (_recentHitIds[i] == hitId)
-                        {
                                 return true;
-                        }
                 }
 
                 return false;
@@ -156,9 +134,7 @@ public sealed class HealthComponent
         public void RecordHit(long hitId)
         {
                 if (hitId <= 0)
-                {
                         return;
-                }
 
                 _recentHitIds[_hitWriteIndex] = hitId;
                 _hitWriteIndex = (_hitWriteIndex + 1) % _recentHitIds.Length;

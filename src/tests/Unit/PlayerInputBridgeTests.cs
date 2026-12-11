@@ -347,10 +347,7 @@ public sealed class PlayerInputBridgeTests : IDisposable
                 Assert.Equal(1, input.FacingX);
         }
 
-        private static void UpdateInput(MouseState mouse, params Keys[] keys)
-        {
-                InputSystem.Update(true, Viewport, new KeyboardState(keys), mouse);
-        }
+        private static void UpdateInput(MouseState mouse, params Keys[] keys) => InputSystem.Update(true, Viewport, new KeyboardState(keys), mouse);
 
         private static MouseState CreateMouse(
                 ButtonState left = ButtonState.Released,

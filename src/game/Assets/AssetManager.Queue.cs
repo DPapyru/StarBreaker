@@ -22,9 +22,7 @@ public static partial class AssetManager
                 {
                         Asset<T>? reused = TryReuseForRequest<T>(normalizedKey, existing);
                         if (reused is not null)
-                        {
                                 return reused;
-                        }
                 }
 
                 var entry = new Asset<T>(
@@ -48,9 +46,7 @@ public static partial class AssetManager
                         AssetEntry entry = _pendingQueue[0];
                         _pendingQueue.RemoveAt(0);
                         if (!entry.IsPendingLoad)
-                        {
                                 continue;
-                        }
 
                         ExecuteEntryLoad(entry);
                         processed++;
@@ -66,9 +62,7 @@ public static partial class AssetManager
         {
                 ArgumentOutOfRangeException.ThrowIfNegativeOrZero(itemsPerTask);
                 if (_pendingQueue.Count == 0)
-                {
                         return Array.Empty<LoadingTask>();
-                }
 
                 int batchCount = (_pendingQueue.Count + itemsPerTask - 1) / itemsPerTask;
                 var tasks = new LoadingTask[batchCount];
@@ -102,9 +96,7 @@ public static partial class AssetManager
                 }
 
                 if (typed.IsLoaded || typed.IsPendingLoad || typed.IsLoading)
-                {
                         return typed;
-                }
 
                 _entries.Remove(normalizedKey);
                 return null;
@@ -131,19 +123,14 @@ public static partial class AssetManager
                 return $"{batchPrefix} ({batchIndex + 1}/{batchCount})";
         }
 
-        static partial void ClearPendingQueue()
-        {
-                _pendingQueue.Clear();
-        }
+        static partial void ClearPendingQueue() => _pendingQueue.Clear();
 
         static partial void CancelPendingByKey(string normalizedKey)
         {
                 for (int i = _pendingQueue.Count - 1; i >= 0; --i)
                 {
                         if (string.Equals(_pendingQueue[i].Key, normalizedKey, StringComparison.Ordinal))
-                        {
                                 _pendingQueue.RemoveAt(i);
-                        }
                 }
         }
 
@@ -152,9 +139,7 @@ public static partial class AssetManager
                 for (int i = _pendingQueue.Count - 1; i >= 0; --i)
                 {
                         if (string.Equals(_pendingQueue[i].Scope, normalizedScope, StringComparison.Ordinal))
-                        {
                                 _pendingQueue.RemoveAt(i);
-                        }
                 }
         }
 }

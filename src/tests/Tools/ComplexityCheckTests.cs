@@ -26,10 +26,7 @@ public sealed class ComplexityCheckTests
         [InlineData(5, 14)]
         [InlineData(11, 14)]
         [InlineData(12, 18)]
-        public void ResolveLimit_MapsChangedFileCountToThreshold(int? changedCount, int expected)
-        {
-                Assert.Equal(expected, Program.ResolveLimit(changedCount));
-        }
+        public void ResolveLimit_MapsChangedFileCountToThreshold(int? changedCount, int expected) => Assert.Equal(expected, Program.ResolveLimit(changedCount));
 
         /// <summary>
         /// 验证分支统计包含方法控制流，同时排除嵌套局部函数。

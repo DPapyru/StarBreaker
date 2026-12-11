@@ -28,23 +28,16 @@ public static class EntitySystem
         public static ReadOnlySpan<Entity> Pool => _pool;
         public static ReadOnlySpan<Entity> ActiveEntities => CollectionsMarshal.AsSpan(_activeEntities);
 
-        static EntitySystem()
-        {
-                Initialize(DefaultCapacity);
-        }
+        static EntitySystem() => Initialize(DefaultCapacity);
 
         public static void Initialize(int capacity = DefaultCapacity, bool clearBlueprints = false)
         {
                 if (_iterationDepth > 0)
-                {
                         throw new InvalidOperationException("Cannot reinitialize EntitySystem during Update or Draw.");
-                }
 
                 ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
                 if (clearBlueprints)
-                {
                         _blueprints.Clear();
-                }
 
                 _pendingDespawns.Clear();
                 _activeEntities = new List<Entity>(capacity);
@@ -63,9 +56,7 @@ public static class EntitySystem
         {
                 ArgumentNullException.ThrowIfNull(blueprint);
                 if (!_blueprints.TryAdd(blueprint.TypeId, blueprint))
-                {
                         throw new InvalidOperationException($"Entity blueprint '{blueprint.TypeId}' is already registered.");
-                }
         }
 
         public static EntityBlueprint RegisterBlueprint(
@@ -98,20 +89,11 @@ public static class EntitySystem
                 return blueprint;
         }
 
-        public static bool TryGetBlueprint(string typeId, [NotNullWhen(true)] out EntityBlueprint? blueprint)
-        {
-                return _blueprints.TryGetValue(typeId, out blueprint);
-        }
+        public static bool TryGetBlueprint(string typeId, [NotNullWhen(true)] out EntityBlueprint? blueprint) => _blueprints.TryGetValue(typeId, out blueprint);
 
-        public static bool UnregisterBlueprint(string typeId)
-        {
-                return _blueprints.Remove(typeId);
-        }
+        public static bool UnregisterBlueprint(string typeId) => _blueprints.Remove(typeId);
 
-        public static void ClearBlueprints()
-        {
-                _blueprints.Clear();
-        }
+        public static void ClearBlueprints() => _blueprints.Clear();
 
         public static Entity Spawn(
                 string typeId,
@@ -120,14 +102,10 @@ public static class EntitySystem
         )
         {
                 if (!_blueprints.TryGetValue(typeId, out EntityBlueprint? blueprint))
-                {
                         throw new KeyNotFoundException($"Entity blueprint '{typeId}' is not registered.");
-                }
 
                 if (_freeCount == 0)
-                {
                         throw new InvalidOperationException($"Entity pool capacity ({_pool.Length}) exceeded.");
-                }
 
                 return ActivateSlot(blueprint, position, configure);
         }
@@ -152,14 +130,10 @@ public static class EntitySystem
         public static bool Despawn(Entity? entity)
         {
                 if (entity is null || !IsValidPooledSlot(entity))
-                {
                         return false;
-                }
 
                 if (!entity.Active || entity.PendingDespawn)
-                {
                         return false;
-                }
 
                 entity.Active = false;
                 if (_iterationDepth > 0)
@@ -174,10 +148,7 @@ public static class EntitySystem
                 return true;
         }
 
-        public static bool Despawn(EntityHandle handle)
-        {
-                return TryGetEntity(handle, out Entity? entity) && Despawn(entity);
-        }
+        public static bool Despawn(EntityHandle handle) => TryGetEntity(handle, out Entity? entity) && Despawn(entity);
 
         public static void DespawnAll()
         {
@@ -217,9 +188,7 @@ public static class EntitySystem
                         {
                                 Entity entity = _activeEntities[i];
                                 if (entity.Active)
-                                {
                                         entity.UpdateBehavior?.Invoke(entity, dt);
-                                }
                         }
                 }
                 finally
@@ -240,9 +209,7 @@ public static class EntitySystem
                         {
                                 Entity entity = _activeEntities[i];
                                 if (entity.Active)
-                                {
                                         entity.DrawBehavior?.Invoke(entity, spriteBatch);
-                                }
                         }
                 }
                 finally
@@ -285,9 +252,7 @@ public static class EntitySystem
         public static void RollbackSpawn(Entity entity)
         {
                 if (entity.InstanceId == 0)
-                {
                         return;
-                }
 
                 _activeEntities.Remove(entity);
                 _pendingDespawns.Remove(entity);
@@ -308,45 +273,32 @@ public static class EntitySystem
                 return (uint)slot < (uint)_pool.Length && ReferenceEquals(_pool[slot], entity);
         }
 
-        public static void BeginIteration()
-        {
-                _iterationDepth++;
-        }
+        public static void BeginIteration() => _iterationDepth++;
 
         public static void EndIteration()
         {
                 if (_iterationDepth > 0)
-                {
                         _iterationDepth--;
-                }
 
                 if (_iterationDepth == 0)
-                {
                         FlushPendingDespawns();
-                }
         }
 
         public static void FlushPendingDespawns()
         {
                 if (_pendingDespawns.Count == 0)
-                {
                         return;
-                }
 
                 int writeIndex = 0;
                 for (int i = 0; i < _activeEntities.Count; ++i)
                 {
                         Entity entity = _activeEntities[i];
                         if (!entity.PendingDespawn)
-                        {
                                 _activeEntities[writeIndex++] = entity;
-                        }
                 }
 
                 if (writeIndex < _activeEntities.Count)
-                {
                         _activeEntities.RemoveRange(writeIndex, _activeEntities.Count - writeIndex);
-                }
 
                 for (int i = 0; i < _pendingDespawns.Count; ++i)
                 {

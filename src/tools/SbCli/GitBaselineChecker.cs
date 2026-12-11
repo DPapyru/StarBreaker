@@ -19,9 +19,7 @@ public static class GitBaselineChecker
                 ArgumentNullException.ThrowIfNull(errors);
 
                 if (targetRelativePaths.Count == 0)
-                {
                         return;
-                }
 
                 if (!TryRunGitStatus(repoRoot, targetRelativePaths, out string stdout, out string errorMessage))
                 {
@@ -31,9 +29,7 @@ public static class GitBaselineChecker
 
                 HashSet<string> dirtyPaths = ParsePorcelainZPaths(stdout);
                 if (dirtyPaths.Count == 0)
-                {
                         return;
-                }
 
                 ReportDirtyTargets(targetRelativePaths, dirtyPaths, errors);
         }
@@ -113,34 +109,25 @@ public static class GitBaselineChecker
         {
                 var dirty = new HashSet<string>(StringComparer.Ordinal);
                 if (string.IsNullOrEmpty(rawOutput))
-                {
                         return dirty;
-                }
 
                 string[] entries = rawOutput.Split('\0');
                 for (int i = 0; i < entries.Length; ++i)
                 {
                         string entry = entries[i];
                         if (entry.Length < 4)
-                        {
                                 continue;
-                        }
 
                         string path = entry[3..].Replace('\\', '/');
                         dirty.Add(path);
                         if (IsRenameOrCopyStatus(entry[0], entry[1]) && i + 1 < entries.Length)
-                        {
                                 ++i;
-                        }
                 }
 
                 return dirty;
         }
 
-        public static bool IsRenameOrCopyStatus(char x, char y)
-        {
-                return x is 'R' or 'C' || y is 'R' or 'C';
-        }
+        public static bool IsRenameOrCopyStatus(char x, char y) => x is 'R' or 'C' || y is 'R' or 'C';
 
         public static void ReportDirtyTargets(
                 IReadOnlyList<string> targetRelativePaths,

@@ -67,10 +67,7 @@ public sealed class AssetLoadContext
                 return GraphicsDevice;
         }
 
-        public string ResolveFilePath(ReadOnlySpan<string> extensions)
-        {
-                return AssetManager.ResolveFilePath(Key, extensions);
-        }
+        public string ResolveFilePath(ReadOnlySpan<string> extensions) => AssetManager.ResolveFilePath(Key, extensions);
 
         public string ResolveFilePath(params string[] extensions)
         {
@@ -152,15 +149,11 @@ public sealed class Asset<T> : AssetEntry
                 get
                 {
                         if (IsLoaded && _value is not null)
-                        {
                                 return _value;
-                        }
 
                         string message = $"Asset '{Key}' is not loaded (state: {StateFlags}).";
                         if (_loadError is not null)
-                        {
                                 throw new InvalidOperationException(message, _loadError);
-                        }
 
                         throw new InvalidOperationException(message);
                 }
@@ -216,9 +209,7 @@ public sealed class Asset<T> : AssetEntry
         public override void Unload()
         {
                 if (IsUnloaded)
-                {
                         return;
-                }
 
                 T? current = _value;
                 _value = default;
@@ -226,8 +217,6 @@ public sealed class Asset<T> : AssetEntry
                 _stateFlags = AssetStateFlags.Unloaded;
 
                 if (OwnsLifetime && current is IDisposable disposable)
-                {
                         disposable.Dispose();
-                }
         }
 }
