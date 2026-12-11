@@ -15,13 +15,20 @@ Cross-agent, open-source workflow for navigating, editing, and verifying StarBre
 2. **Literal / regex text search**: Use `rg -n` for string literals, config keys, or non-C# files.
 3. **Direct file reads**: Use `cat` for small files or `sed -n 'a,bp'` for targeted line ranges returned by `sb` / `rg`.
 
-## 2. Background Streaming & Concurrency Guardrails
+## 2. Compound Shell Batching (One Call, Multiple Commands)
+
+Minimize LLM round-trips by combining independent or pipelined shell commands into a **single** shell invocation (without preventing parallel tool calls when issuing genuinely independent read-only or background tasks):
+- **Read/query batches (`;` + headers, never `&&` across `rg`)**: Combine `sb batch`, `rg -n ... || true`, and targeted `sed -n 'a,bp'` calls in one command separated by `printf '=== <label> ===\n'` (since `rg` exits `1` on zero matches, `&&` would abort later reads). Keep combined output bounded — do not dump multiple large files with `cat`.
+- **Multi-draft + apply batches (`set -e` / `&&`)**: Keep one target file per draft, but write all drafts for a batch via sequential single-quoted heredocs (`cat <<'EOF' > .local/agent-edits/01-...`) and immediately run `./src/tools/SbCli/sb apply .local/agent-edits` in the **same** shell call so any failed write aborts before `apply`.
+- **Verification chains**: Combine `dotnet format ... && dotnet build StarBreaker.sln -c Release && dotnet test StarBreaker.sln -c Release --no-build` into a single shell command.
+
+## 3. Background Streaming & Concurrency Guardrails
 
 - **Short wait / background streaming**: Run queries and heavy commands (`dotnet test`, `dotnet build`, cold `sb` warm-up) with a short synchronous wait or background notification mode. Warm daemon queries (~100 ms) finish inline; cold loads and test runs continue asynchronously while you draft edits or analyze other files.
 - **Serialize all writes**: Never run concurrent `sb apply` commands or modify real source files while background queries are pending. When background results arrive, update draft files in `.local/agent-edits/` rather than editing tracked source directly.
 - **Handle `[stale]` markers**: If `sb` output starts with `[stale]`, the workspace changed during the query or `--expect-rev` did not match the daemon revision. Re-query before editing affected lines.
 
-## 3. Single-File Draft Batch Editing & Silent Diagnostics
+## 4. Single-File Draft Batch Editing & Silent Diagnostics
 
 1. **One target file per draft**: Write each target file's edits to its own file under `.local/agent-edits/` (gitignored), using single-quoted heredocs (`cat <<'EOF' > .local/agent-edits/01-Target.edit`) to avoid shell escaping:
    ```text
@@ -40,14 +47,14 @@ Cross-agent, open-source workflow for navigating, editing, and verifying StarBre
    - **0 compile errors (exit `0`)**: **0 bytes on stdout/stderr** and applied drafts are auto-deleted.
    - **Compile errors (default exit `0`)**: Edited files remain on disk and only compact `path:line [CSxxxx] msg` lines print (pass `--strict-exit` for exit `1`).
 
-## 4. High-Frequency Micro-Commits & PR Squash Summary
+## 5. High-Frequency Micro-Commits & PR Squash Summary
 
 - On feature branches (`<type>/<issue-number>-<slug>`), commit immediately after each applied batch (e.g., `git commit -m "wip: ..."`) to refresh the `git HEAD` line baseline.
 - Rollback uses Git (`git checkout -- <file>`, `git reset`), never a custom `undo` tool.
 - If `sb apply` reports compile errors, commit or pass `--worktree` and draft the next fix batch against the updated baseline.
 - Summarize the complete change set, verification results, and trade-offs in the PR body for Squash Merge.
 
-## 5. AGY Guard Hook & Full Reference
+## 6. AGY Guard Hook & Full Reference
 
 - In Antigravity (AGY), `.agents/hooks.json` registers a reversible `PreToolUse` guard (`SB_CLI_GUARD=edit|strict|off`, default `edit`) that redirects built-in `src/**/*.cs` edits to this workflow while leaving docs, images, configs, and `.local/` untouched.
 - See [REFERENCE.md](REFERENCE.md) for all `sb` commands, options, draft syntax, daemon controls, exit codes, AGY capability boundaries, and troubleshooting.

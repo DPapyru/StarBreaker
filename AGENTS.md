@@ -1,5 +1,5 @@
 - **Memory:** Before work, read `memory/README.md` and task-relevant `memory/*.md`. Load `.agents/skills/project-memory/SKILL.md` (per `coding-docs/To-AGENT-记忆.md`) only when recording command/env failures.
-- **C# CLI Workflow:** For `src/` C# queries/edits, follow `.agents/skills/cli-dotnet-workflow/SKILL.md` (`./src/tools/SbCli/sb`, `rg`, `sed -n` for query; `.local/agent-edits/` single-file drafts + `sb apply` for batch edit & silent diag).
+- **C# CLI Workflow:** For `src/` C# queries/edits, follow `.agents/skills/cli-dotnet-workflow/SKILL.md` (`./src/tools/SbCli/sb`, `rg`, `sed -n` for query; `.local/agent-edits/` single-file drafts + `sb apply` for batch edit & silent diag; batch multiple queries/reads, multi-draft writes + `sb apply`, or build/test chains into one shell command).
 
 ## Global Rules
 

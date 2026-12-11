@@ -150,3 +150,41 @@ Set `"enabled": false` in `.agents/hooks.json` or `SB_CLI_GUARD=off` to disable 
 - **`[stale]` prefix on query output**: Another edit occurred during the query or `--expect-rev` was outdated; re-run the query before preparing edits.
 - **Metadata or daemon out of sync after `csproj` / restore changes**: Daemon automatically checks `csproj` and `obj/project.assets.json` timestamps; if needed, run `dotnet restore StarBreaker.sln` and `./src/tools/SbCli/sb daemon stop` (next query restarts cleanly).
 - **Clean shutdown after session**: Run `./src/tools/SbCli/sb daemon stop` and verify `./src/tools/SbCli/sb daemon status` prints `stopped`.
+
+## 7. Compound Shell Examples
+
+### Read / Query Batch (single shell call, `;` + `|| true`)
+
+```sh
+printf '=== sb batch ===\n'
+./src/tools/SbCli/sb batch --scope game <<'EOF'
+def SystemFontRenderer
+members SystemFontRenderer
+EOF
+printf '=== targeted lines ===\n'
+sed -n '1,60p' src/game/Rendering/SystemFontRenderer.cs
+printf '=== literal search ===\n'
+rg -n 'SystemFontRenderer' src/game/ src/tests/ || true
+```
+
+### Multi-Draft + Apply Batch (single shell call, `set -e` fail-fast)
+
+```sh
+set -e
+mkdir -p .local/agent-edits
+cat <<'EOF' > .local/agent-edits/01-TargetA.edit
+@file src/game/Entities/TargetA.cs
+@a 15 | public int Id
+        public int Extra;
+@end
+EOF
+cat <<'EOF' > .local/agent-edits/02-TargetB.edit
+@file src/tests/Unit/TargetATests.cs
+@w
+using Xunit;
+namespace StarBreaker.Tests.Unit;
+public sealed class TargetATests { }
+@end
+EOF
+./src/tools/SbCli/sb apply .local/agent-edits
+```
