@@ -17,6 +17,7 @@
         <ItemGroup>
                 <ProjectReference Include="../game/StarBreaker.csproj" />
                 <ProjectReference Include="../../.github/tools/ComplexityCheck/ComplexityCheck.csproj" />
+                <ProjectReference Include="../../.github/tools/StyleCheck/StyleCheck.csproj" />
                 <ProjectReference Include="../tools/SbCli/SbCli.csproj" />
         </ItemGroup>
 </Project>
