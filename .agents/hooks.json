@@ -1,0 +1,17 @@
+{
+  "cli-dotnet-workflow-guard": {
+    "enabled": true,
+    "PreToolUse": [
+      {
+        "matcher": "edit_file|write_file|read_file|view_file|replace_file_content|multi_replace_file_content|write_to_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh ./skills/cli-dotnet-workflow/scripts/agy-cli-guard.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
