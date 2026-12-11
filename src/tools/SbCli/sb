@@ -1,0 +1,36 @@
+#!/bin/sh
+set -eu
+
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || exit 1
+proj_file="$script_dir/SbCli.csproj"
+release_dll="$script_dir/bin/Release/net8.0/SbCli.dll"
+debug_dll="$script_dir/bin/Debug/net8.0/SbCli.dll"
+
+needs_build=0
+dll=""
+if [ -f "$release_dll" ]; then
+        dll="$release_dll"
+elif [ -f "$debug_dll" ]; then
+        dll="$debug_dll"
+else
+        needs_build=1
+fi
+
+if [ "$needs_build" -eq 0 ]; then
+        newer=$(find "$script_dir" \
+                \( -path "$script_dir/bin" -o -path "$script_dir/obj" \) -prune \
+                -o \( -name '*.cs' -o -name 'SbCli.csproj' \) -newer "$dll" -print 2>/dev/null | head -n 1)
+        if [ -n "$newer" ]; then
+                needs_build=1
+        fi
+fi
+
+if [ "$needs_build" -eq 1 ]; then
+        if ! build_out=$(dotnet build "$proj_file" -c Release --nologo -v quiet 2>&1); then
+                printf '%s\n' "$build_out" >&2
+                exit 1
+        fi
+        dll="$release_dll"
+fi
+
+exec dotnet "$dll" "$@"
