@@ -3,6 +3,7 @@
 using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
+using StarBreaker.Entities.Components;
 using StarBreaker.Input;
 using StarBreaker.States;
 using Xunit;
@@ -276,6 +277,74 @@ public sealed class PlayerInputBridgeTests : IDisposable
 
                 UpdateInput(CreateMouse());
                 Assert.True(PlayerInputBridge.IsGameplayActionReleased(settings, BindableAction.SpecialAttack));
+        }
+
+        /// <summary>
+        /// 验证 SampleActions 掩码映射、ResolveFacingX 朝向解析以及 SampleInto 写入 EntityInputComponent 与锁朝向行为。
+        /// </summary>
+        [Fact]
+        public void SampleActions_ResolveFacingX_And_SampleInto_DriveEntityInputComponent()
+        {
+                var settings = new GameSettings();
+                var input = new EntityInputComponent();
+
+                Assert.Throws<ArgumentNullException>(() => PlayerInputBridge.SampleActions(null!));
+                Assert.Throws<ArgumentNullException>(() => PlayerInputBridge.SampleInto(null!, input, 0.016f));
+                Assert.Throws<ArgumentNullException>(() => PlayerInputBridge.SampleInto(settings, null!, 0.016f));
+                Assert.Throws<ArgumentOutOfRangeException>(() => PlayerInputBridge.SampleInto(settings, input, -0.01f));
+                Assert.Throws<ArgumentOutOfRangeException>(() => PlayerInputBridge.SampleInto(settings, input, float.NaN));
+
+                Assert.Equal(-1, PlayerInputBridge.ResolveFacingX(new Vector2(-0.5f, 0f), 1));
+                Assert.Equal(1, PlayerInputBridge.ResolveFacingX(new Vector2(0.5f, 0f), -1));
+                Assert.Equal(-1, PlayerInputBridge.ResolveFacingX(Vector2.Zero, -5));
+                Assert.Equal(1, PlayerInputBridge.ResolveFacingX(Vector2.Zero, 0));
+
+                settings.BindKey(BindableAction.SpecialAttack, Keys.Q);
+                UpdateInput(CreateMouse());
+                UpdateInput(
+                        CreateMouse(left: ButtonState.Pressed, right: ButtonState.Pressed),
+                        Keys.A,
+                        Keys.Space,
+                        Keys.Q
+                );
+
+                uint expectedAll = (uint)(
+                        EntityActionIntent.Attack
+                        | EntityActionIntent.Attack2
+                        | EntityActionIntent.SpecialAttack
+                        | EntityActionIntent.Jump
+                );
+                Assert.Equal(expectedAll, PlayerInputBridge.SampleActions(settings));
+
+                InputSystem.UiCapturedMouse = true;
+                Assert.Equal(
+                        (uint)(EntityActionIntent.SpecialAttack | EntityActionIntent.Jump),
+                        PlayerInputBridge.SampleActions(settings)
+                );
+
+                InputSystem.UiCapturedMouse = false;
+                InputSystem.UiCapturedKeyboard = true;
+                Assert.Equal(
+                        (uint)(EntityActionIntent.Attack | EntityActionIntent.Attack2),
+                        PlayerInputBridge.SampleActions(settings)
+                );
+
+                InputSystem.UiCapturedKeyboard = false;
+                PlayerInputBridge.SampleInto(settings, input, 1f / 60f);
+                Assert.Equal(new Vector2(-1f, 0f), input.MoveIntent);
+                Assert.Equal(expectedAll, input.HeldActions);
+                Assert.Equal(-1, input.FacingX);
+                Assert.Equal(InputDirection8.W, input.CurrentWorldDirection);
+                Assert.Equal(1, input.HistoryCount);
+
+                UpdateInput(CreateMouse(), Keys.D);
+                PlayerInputBridge.SampleInto(settings, input, 1f / 60f, lockFacing: true);
+                Assert.Equal(-1, input.FacingX);
+                Assert.Equal(InputDirection8.E, input.CurrentWorldDirection);
+
+                UpdateInput(CreateMouse(), Keys.D);
+                PlayerInputBridge.SampleInto(settings, input, 1f / 60f);
+                Assert.Equal(1, input.FacingX);
         }
 
         private static void UpdateInput(MouseState mouse, params Keys[] keys)

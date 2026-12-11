@@ -22,6 +22,13 @@ namespace StarBreaker.Tests.Integration;
 [Collection("StaticSystems")]
 public sealed class HeadlessFrameIntegrationTests : IDisposable
 {
+        private static readonly Rectangle HeadlessViewport = new(0, 0, 800, 600);
+        private static readonly RelativeInputDirection[] DoubleForwardBackCommand =
+        [
+                RelativeInputDirection.Forward,
+                RelativeInputDirection.Forward,
+                RelativeInputDirection.Back,
+        ];
         /// <summary>
         /// 用于在无头集成测试中追踪资产加载与释放次数的受管资源对象。
         /// </summary>
@@ -582,5 +589,431 @@ public sealed class HeadlessFrameIntegrationTests : IDisposable
                 Assert.Equal(1, globalFontPayload.DisposeCount);
                 Assert.Equal(1, secondMapPayload.DisposeCount);
                 Assert.Equal(1, secondBgmPayload.DisposeCount);
+        }
+
+        /// <summary>
+        /// 验证 WASD 360° 与 720° 旋转配合左键攻击通过完整无头链路驱动 2 圈优先匹配与显式消费防重入。
+        /// </summary>
+        [Fact]
+        public void FullChain_WasdSpin360And720WithAttack_EnforcesPriorityAndConsume()
+        {
+                var settings = new GameSettings();
+                EntityInputComponent input = SpawnBridgePlayer(settings);
+                long tickId = 0;
+                const float dt = 1f / 60f;
+
+                StepTick(ref tickId, dt, CreateMouse());
+
+                FeedWasdTurn(ref tickId, dt, framesPerStep: 2);
+                StepTick(ref tickId, dt, CreateMouse(left: ButtonState.Pressed), Keys.W);
+                StepRepeated(ref tickId, 2, dt, CreateMouse());
+
+                Assert.False(input.MatchesSpin(2, 0.6f, EntityActionIntent.Attack).Matched);
+                Assert.Equal(0L, input.ConsumedSequenceId);
+
+                InputMatchResult oneTurn = input.MatchesSpin(1, 0.6f, EntityActionIntent.Attack);
+                Assert.True(oneTurn.Matched);
+                Assert.Equal((uint)EntityActionIntent.Attack, oneTurn.TriggerActionMask);
+
+                input.Consume(oneTurn);
+                Assert.Equal(oneTurn.ConsumedSequenceId, input.ConsumedSequenceId);
+                Assert.False(input.MatchesSpin(1, 0.6f, EntityActionIntent.Attack).Matched);
+                Assert.False(input.HasBufferedPress(EntityActionIntent.Attack));
+
+                FeedWasdTurn(ref tickId, dt, framesPerStep: 2);
+                FeedWasdTurn(ref tickId, dt, framesPerStep: 2);
+                StepTick(ref tickId, dt, CreateMouse(left: ButtonState.Pressed), Keys.W);
+                StepRepeated(ref tickId, 2, dt, CreateMouse());
+
+                InputMatchResult twoTurn = input.MatchesSpin(2, 0.8f, EntityActionIntent.Attack);
+                Assert.True(twoTurn.Matched);
+                Assert.Equal((uint)EntityActionIntent.Attack, twoTurn.TriggerActionMask);
+                Assert.True(input.MatchesSpin(1, 0.8f, EntityActionIntent.Attack).Matched);
+                Assert.Equal(oneTurn.ConsumedSequenceId, input.ConsumedSequenceId);
+
+                input.Consume(twoTurn);
+                Assert.False(input.MatchesSpin(2, 0.8f, EntityActionIntent.Attack).Matched);
+                Assert.False(input.MatchesSpin(1, 0.8f, EntityActionIntent.Attack).Matched);
+                Assert.False(input.HasBufferedPress(EntityActionIntent.Attack));
+        }
+
+        /// <summary>
+        /// 验证面朝右与转向左两种朝向下双击前进→后退+攻击的完整链路匹配与消费。
+        /// </summary>
+        [Fact]
+        public void FullChain_DoubleTapForwardThenBackWithAttack_SupportsFacingRightAndLeft()
+        {
+                var settings = new GameSettings();
+                var lockFacing = false;
+                EntityInputComponent input = SpawnBridgePlayer(settings, () => lockFacing);
+                long tickId = 0;
+                const float dt = 1f / 60f;
+
+                StepTick(ref tickId, dt, CreateMouse());
+                Assert.Equal(1, input.FacingX);
+
+                StepRepeated(ref tickId, 2, dt, CreateMouse(), Keys.D);
+                StepRepeated(ref tickId, 2, dt, CreateMouse());
+                StepRepeated(ref tickId, 2, dt, CreateMouse(), Keys.D);
+
+                lockFacing = true;
+                StepTick(ref tickId, dt, CreateMouse(left: ButtonState.Pressed), Keys.A);
+                lockFacing = false;
+                StepTick(ref tickId, dt, CreateMouse());
+
+                InputMatchResult rightMatch = input.MatchesSequence(DoubleForwardBackCommand, 0.5f, EntityActionIntent.Attack);
+                Assert.True(rightMatch.Matched);
+                Assert.Equal((uint)EntityActionIntent.Attack, rightMatch.TriggerActionMask);
+
+                input.Consume(rightMatch);
+                Assert.False(input.MatchesSequence(DoubleForwardBackCommand, 0.5f, EntityActionIntent.Attack).Matched);
+
+                StepRepeated(ref tickId, 2, dt, CreateMouse(), Keys.A);
+                Assert.Equal(-1, input.FacingX);
+                StepRepeated(ref tickId, 2, dt, CreateMouse());
+                StepRepeated(ref tickId, 2, dt, CreateMouse(), Keys.A);
+
+                lockFacing = true;
+                StepTick(ref tickId, dt, CreateMouse(left: ButtonState.Pressed), Keys.D);
+                lockFacing = false;
+                StepTick(ref tickId, dt, CreateMouse());
+
+                InputMatchResult leftMatch = input.MatchesSequence(DoubleForwardBackCommand, 0.5f, EntityActionIntent.Attack);
+                Assert.True(leftMatch.Matched);
+                Assert.Equal((uint)EntityActionIntent.Attack, leftMatch.TriggerActionMask);
+
+                input.Consume(leftMatch);
+                Assert.False(input.MatchesSequence(DoubleForwardBackCommand, 0.5f, EntityActionIntent.Attack).Matched);
+                Assert.False(input.HasBufferedPress(EntityActionIntent.Attack));
+        }
+
+        /// <summary>
+        /// 验证修饰键组合（Attack2 + Attack）与后退方向蓄力（>= 0.35s + Attack）及松手后预输入缓冲消费。
+        /// </summary>
+        [Fact]
+        public void FullChain_ModifierChordAndBackChargeWithAttack_SupportsBufferedConsume()
+        {
+                var settings = new GameSettings();
+                var lockFacing = false;
+                EntityInputComponent input = SpawnBridgePlayer(settings, () => lockFacing);
+                long tickId = 0;
+                const float dt = 1f / 60f;
+
+                StepTick(ref tickId, dt, CreateMouse());
+
+                StepTick(ref tickId, dt, CreateMouse(left: ButtonState.Pressed, right: ButtonState.Pressed));
+                StepRepeated(ref tickId, 2, dt, CreateMouse());
+
+                InputMatchResult chordMatch = input.MatchesHoldAndTrigger(
+                        EntityActionIntent.Attack2,
+                        0f,
+                        EntityActionIntent.Attack
+                );
+                Assert.True(chordMatch.Matched);
+                Assert.Equal((uint)EntityActionIntent.Attack, chordMatch.TriggerActionMask);
+                input.Consume(chordMatch);
+                Assert.False(input.MatchesHoldAndTrigger(EntityActionIntent.Attack2, 0f, EntityActionIntent.Attack).Matched);
+
+                StepTick(ref tickId, dt, CreateMouse(), Keys.D);
+                Assert.Equal(1, input.FacingX);
+                StepTick(ref tickId, dt, CreateMouse());
+
+                lockFacing = true;
+                StepRepeated(ref tickId, 22, dt, CreateMouse(), Keys.A);
+                StepTick(ref tickId, dt, CreateMouse(left: ButtonState.Pressed), Keys.A);
+                lockFacing = false;
+                StepRepeated(ref tickId, 2, dt, CreateMouse());
+
+                InputHoldTarget backTarget = InputHoldTarget.FromRelativeDirection(RelativeInputDirection.Back);
+                Assert.True(input.GetLastHoldDuration(backTarget) >= 0.35f);
+
+                InputMatchResult chargeMatch = input.MatchesHoldAndTrigger(backTarget, 0.35f, EntityActionIntent.Attack);
+                Assert.True(chargeMatch.Matched);
+                Assert.Equal((uint)EntityActionIntent.Attack, chargeMatch.TriggerActionMask);
+
+                input.Consume(chargeMatch);
+                Assert.False(input.MatchesHoldAndTrigger(backTarget, 0.35f, EntityActionIntent.Attack).Matched);
+                Assert.False(input.HasBufferedPress(EntityActionIntent.Attack));
+        }
+
+        /// <summary>
+        /// 验证自定义绑定 SpecialAttack 键位后通过完整链路产生预输入缓冲并支持显式消费。
+        /// </summary>
+        [Fact]
+        public void FullChain_CustomBoundSpecialAttack_SupportsBufferedPressAndConsume()
+        {
+                var settings = new GameSettings();
+                EntityInputComponent input = SpawnBridgePlayer(settings);
+                long tickId = 0;
+                const float dt = 1f / 60f;
+
+                StepTick(ref tickId, dt, CreateMouse());
+                StepTick(ref tickId, dt, CreateMouse(), Keys.Q);
+                Assert.False(input.IsPressed(EntityActionIntent.SpecialAttack));
+                Assert.False(input.HasBufferedPress(EntityActionIntent.SpecialAttack));
+
+                settings.BindKey(BindableAction.SpecialAttack, Keys.Q);
+                StepTick(ref tickId, dt, CreateMouse());
+                StepTick(ref tickId, dt, CreateMouse(), Keys.Q);
+                Assert.True(input.IsPressed(EntityActionIntent.SpecialAttack));
+                Assert.True(input.IsHeld(EntityActionIntent.SpecialAttack));
+
+                StepRepeated(ref tickId, 2, dt, CreateMouse());
+                Assert.False(input.IsHeld(EntityActionIntent.SpecialAttack));
+                Assert.True(input.TryFindBufferedPress(
+                        EntityActionIntent.SpecialAttack,
+                        EntityInputComponent.DefaultBufferSeconds,
+                        out InputMatchResult specialMatch
+                ));
+                Assert.True(specialMatch.Matched);
+                Assert.Equal((uint)EntityActionIntent.SpecialAttack, specialMatch.TriggerActionMask);
+
+                input.Consume(specialMatch);
+                Assert.False(input.HasBufferedPress(EntityActionIntent.SpecialAttack));
+                Assert.False(input.TryFindBufferedPress(
+                        EntityActionIntent.SpecialAttack,
+                        EntityInputComponent.DefaultBufferSeconds,
+                        out _
+                ));
+        }
+
+        /// <summary>
+        /// 验证同 Tick 多步追帧调用两次 UpdateForTick + SampleInto 时仅记录单次按下边沿且不丢失也不重复。
+        /// </summary>
+        [Fact]
+        public void FullChain_SameTickMultiSubStep_RecordsSingleAttackPressWithoutLossOrDuplication()
+        {
+                var settings = new GameSettings();
+                EntityInputComponent input = SpawnBridgePlayer(settings);
+                const float dt = 1f / 60f;
+
+                InputSystem.UpdateForTick(1, true, HeadlessViewport, new KeyboardState(), CreateMouse());
+                EntitySystem.Update(dt);
+
+                InputSystem.UpdateForTick(
+                        2,
+                        true,
+                        HeadlessViewport,
+                        new KeyboardState(),
+                        CreateMouse(left: ButtonState.Pressed)
+                );
+                EntitySystem.Update(dt);
+
+                Assert.Equal(1, InputSystem.TickUpdateCount);
+                Assert.True(input.IsHeld(EntityActionIntent.Attack));
+                Assert.True(input.IsPressed(EntityActionIntent.Attack));
+                int historyCountAfterFirstSubStep = input.HistoryCount;
+
+                InputSystem.UpdateForTick(2, true, HeadlessViewport, new KeyboardState(), CreateMouse());
+                EntitySystem.Update(dt);
+
+                Assert.Equal(2, InputSystem.TickUpdateCount);
+                Assert.True(input.IsHeld(EntityActionIntent.Attack));
+                Assert.False(input.IsPressed(EntityActionIntent.Attack));
+                Assert.Equal(historyCountAfterFirstSubStep, input.HistoryCount);
+
+                int attackPressRecords = 0;
+                for (int i = 0; i < input.HistoryCount; ++i)
+                {
+                        InputFrameRecord record = input.GetHistoryRecord(i);
+                        if ((record.PressedActions & (uint)EntityActionIntent.Attack) != 0u)
+                        {
+                                attackPressRecords++;
+                        }
+                }
+
+                Assert.Equal(1, attackPressRecords);
+                Assert.True(input.TryFindBufferedPress(
+                        EntityActionIntent.Attack,
+                        EntityInputComponent.DefaultBufferSeconds,
+                        out InputMatchResult attackMatch
+                ));
+
+                input.Consume(attackMatch);
+                Assert.False(input.HasBufferedPress(EntityActionIntent.Attack));
+
+                InputSystem.UpdateForTick(3, true, HeadlessViewport, new KeyboardState(), CreateMouse());
+                EntitySystem.Update(dt);
+                Assert.False(input.IsHeld(EntityActionIntent.Attack));
+                Assert.True(input.IsReleased(EntityActionIntent.Attack));
+                Assert.False(input.HasBufferedPress(EntityActionIntent.Attack));
+        }
+
+        /// <summary>
+        /// 验证 UI 捕获键盘或鼠标时对应设备玩法输入不会触发实体动作或污染预输入缓冲。
+        /// </summary>
+        [Fact]
+        public void FullChain_UiCapture_SuppressesCapturedInputsAndPreventsBufferedPollution()
+        {
+                var settings = new GameSettings();
+                settings.BindKey(BindableAction.SpecialAttack, Keys.Q);
+                EntityInputComponent input = SpawnBridgePlayer(settings);
+                const float dt = 1f / 60f;
+
+                InputSystem.UpdateForTick(1, true, HeadlessViewport, new KeyboardState(), CreateMouse());
+                EntitySystem.Update(dt);
+
+                InputSystem.UpdateForTick(
+                        2,
+                        true,
+                        HeadlessViewport,
+                        new KeyboardState(Keys.D, Keys.Space, Keys.Q),
+                        CreateMouse(left: ButtonState.Pressed)
+                );
+                InputSystem.UiCapturedKeyboard = true;
+                EntitySystem.Update(dt);
+
+                Assert.Equal(Vector2.Zero, input.MoveIntent);
+                Assert.Equal(1, input.FacingX);
+                Assert.False(input.IsHeld(EntityActionIntent.Jump));
+                Assert.False(input.IsHeld(EntityActionIntent.SpecialAttack));
+                Assert.False(input.HasBufferedPress(EntityActionIntent.Jump));
+                Assert.False(input.HasBufferedPress(EntityActionIntent.SpecialAttack));
+                Assert.True(input.IsPressed(EntityActionIntent.Attack));
+
+                Assert.True(input.TryFindBufferedPress(
+                        EntityActionIntent.Attack,
+                        EntityInputComponent.DefaultBufferSeconds,
+                        out InputMatchResult uncapturedAttack
+                ));
+                input.Consume(uncapturedAttack);
+
+                InputSystem.UpdateForTick(3, true, HeadlessViewport, new KeyboardState(), CreateMouse());
+                EntitySystem.Update(dt);
+
+                InputSystem.UpdateForTick(
+                        4,
+                        true,
+                        HeadlessViewport,
+                        new KeyboardState(Keys.A),
+                        CreateMouse(left: ButtonState.Pressed, right: ButtonState.Pressed)
+                );
+                InputSystem.UiCapturedMouse = true;
+                EntitySystem.Update(dt);
+
+                Assert.Equal(new Vector2(-1f, 0f), input.MoveIntent);
+                Assert.Equal(-1, input.FacingX);
+                Assert.False(input.IsHeld(EntityActionIntent.Attack));
+                Assert.False(input.IsPressed(EntityActionIntent.Attack));
+                Assert.False(input.IsHeld(EntityActionIntent.Attack2));
+                Assert.False(input.HasBufferedPress(EntityActionIntent.Attack));
+                Assert.False(input.HasBufferedPress(EntityActionIntent.Attack2));
+
+                InputSystem.UpdateForTick(5, true, HeadlessViewport, new KeyboardState(), CreateMouse());
+                EntitySystem.Update(dt);
+                Assert.False(input.HasBufferedPress(EntityActionIntent.Attack));
+                Assert.False(input.HasBufferedPress(EntityActionIntent.Attack2));
+
+                var ui = new UiView(
+                        UiControls.InputField(
+                                null!,
+                                new Rectangle(20, 20, 180, 32)
+                        )
+                );
+
+                InputSystem.UpdateForTick(
+                        6,
+                        true,
+                        HeadlessViewport,
+                        new KeyboardState(),
+                        CreateMouse(left: ButtonState.Pressed, x: 40, y: 30)
+                );
+                ui.Update();
+                EntitySystem.Update(dt);
+
+                Assert.True(InputSystem.UiCapturedMouse);
+                Assert.True(InputSystem.UiCapturedKeyboard);
+                Assert.False(input.IsHeld(EntityActionIntent.Attack));
+                Assert.False(input.HasBufferedPress(EntityActionIntent.Attack));
+
+                InputSystem.UpdateForTick(
+                        7,
+                        true,
+                        HeadlessViewport,
+                        new KeyboardState(Keys.D, Keys.Q),
+                        CreateMouse(x: 40, y: 30)
+                );
+                ui.Update();
+                EntitySystem.Update(dt);
+
+                Assert.True(InputSystem.UiCapturedKeyboard);
+                Assert.Equal(Vector2.Zero, input.MoveIntent);
+                Assert.False(input.IsHeld(EntityActionIntent.SpecialAttack));
+                Assert.False(input.HasBufferedPress(EntityActionIntent.SpecialAttack));
+        }
+
+        private static EntityInputComponent SpawnBridgePlayer(
+                GameSettings settings,
+                Func<bool>? shouldLockFacing = null
+        )
+        {
+                EntitySystem.RegisterBlueprint(
+                        "player",
+                        onSpawn: entity => entity.AddComponent(new EntityInputComponent()),
+                        onUpdate: (entity, stepDt) =>
+                        {
+                                EntityInputComponent input = entity.GetComponent<EntityInputComponent>();
+                                if (shouldLockFacing?.Invoke() == true)
+                                {
+                                        PlayerInputBridge.SampleInto(settings, input, stepDt, lockFacing: true);
+                                        return;
+                                }
+
+                                PlayerInputBridge.SampleInto(settings, input, stepDt);
+                        }
+                );
+                return EntitySystem.Spawn("player").GetComponent<EntityInputComponent>();
+        }
+
+        private static void FeedWasdTurn(ref long tickId, float dt, int framesPerStep)
+        {
+                StepRepeated(ref tickId, framesPerStep, dt, CreateMouse(), Keys.W);
+                StepRepeated(ref tickId, framesPerStep, dt, CreateMouse(), Keys.A);
+                StepRepeated(ref tickId, framesPerStep, dt, CreateMouse(), Keys.S);
+                StepRepeated(ref tickId, framesPerStep, dt, CreateMouse(), Keys.D);
+        }
+
+        private static void StepRepeated(
+                ref long tickId,
+                int count,
+                float dt,
+                MouseState mouse,
+                params Keys[] keys
+        )
+        {
+                for (int i = 0; i < count; ++i)
+                {
+                        StepTick(ref tickId, dt, mouse, keys);
+                }
+        }
+
+        private static void StepTick(
+                ref long tickId,
+                float dt,
+                MouseState mouse,
+                params Keys[] keys
+        )
+        {
+                InputSystem.UpdateForTick(++tickId, true, HeadlessViewport, new KeyboardState(keys), mouse);
+                EntitySystem.Update(dt);
+        }
+
+        private static MouseState CreateMouse(
+                ButtonState left = ButtonState.Released,
+                ButtonState right = ButtonState.Released,
+                int x = 120,
+                int y = 120
+        )
+        {
+                return new MouseState(
+                        x,
+                        y,
+                        0,
+                        left,
+                        ButtonState.Released,
+                        right,
+                        ButtonState.Released,
+                        ButtonState.Released
+                );
         }
 }
