@@ -355,10 +355,7 @@ public sealed class DaemonServer : IDisposable
                 return elapsedTicks >= IdleTimeout.Ticks;
         }
 
-        public void TouchActivity()
-        {
-                Interlocked.Exchange(ref _lastActivityUtcTicks, DateTime.UtcNow.Ticks);
-        }
+        public void TouchActivity() => Interlocked.Exchange(ref _lastActivityUtcTicks, DateTime.UtcNow.Ticks);
 
         public void WritePidFile()
         {
@@ -443,8 +440,5 @@ public sealed class DaemonServer : IDisposable
                 }
         }
 
-        public void Dispose()
-        {
-                _executionLock.Dispose();
-        }
+        public void Dispose() => _executionLock.Dispose();
 }

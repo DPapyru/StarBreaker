@@ -137,10 +137,7 @@ public static class GitBaselineChecker
                 return dirty;
         }
 
-        public static bool IsRenameOrCopyStatus(char x, char y)
-        {
-                return x is 'R' or 'C' || y is 'R' or 'C';
-        }
+        public static bool IsRenameOrCopyStatus(char x, char y) => x is 'R' or 'C' || y is 'R' or 'C';
 
         public static void ReportDirtyTargets(
                 IReadOnlyList<string> targetRelativePaths,

@@ -132,20 +132,11 @@ public sealed class GameMenuViews
                 GetView(_stateManager.CurrentState)?.Draw(spriteBatch);
         }
 
-        public string GetFpsButtonText()
-        {
-                return $"FPS: {_settings.TargetFps}";
-        }
+        public string GetFpsButtonText() => $"FPS: {_settings.TargetFps}";
 
-        public string GetVSyncButtonText()
-        {
-                return _settings.VSyncEnabled ? "VSync: ON" : "VSync: OFF";
-        }
+        public string GetVSyncButtonText() => _settings.VSyncEnabled ? "VSync: ON" : "VSync: OFF";
 
-        public string GetFrameSkipButtonText()
-        {
-                return _settings.FrameSkipEnabled ? "FrameSkip: ON" : "FrameSkip: OFF";
-        }
+        public string GetFrameSkipButtonText() => _settings.FrameSkipEnabled ? "FrameSkip: ON" : "FrameSkip: OFF";
 
         public string GetBindingButtonText(BindableAction action)
         {
@@ -234,10 +225,7 @@ public sealed class GameMenuViews
                 _onSettingsChanged?.Invoke();
         }
 
-        public void CancelPendingRebind()
-        {
-                _pendingRebindAction = null;
-        }
+        public void CancelPendingRebind() => _pendingRebindAction = null;
 
         public UiView BuildStartupView(Texture2D? pixel, SystemFontRenderer? fontRenderer)
         {

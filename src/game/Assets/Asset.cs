@@ -67,10 +67,7 @@ public sealed class AssetLoadContext
                 return GraphicsDevice;
         }
 
-        public string ResolveFilePath(ReadOnlySpan<string> extensions)
-        {
-                return AssetManager.ResolveFilePath(Key, extensions);
-        }
+        public string ResolveFilePath(ReadOnlySpan<string> extensions) => AssetManager.ResolveFilePath(Key, extensions);
 
         public string ResolveFilePath(params string[] extensions)
         {

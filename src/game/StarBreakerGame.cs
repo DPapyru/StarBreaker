@@ -169,10 +169,7 @@ public sealed class StarBreakerGame : Game
                 }
         }
 
-        public void StartGameLoading()
-        {
-                _stateManager.StartLoading(BuildGameLoadingTasks());
-        }
+        public void StartGameLoading() => _stateManager.StartLoading(BuildGameLoadingTasks());
 
         public List<LoadingTask> BuildGameLoadingTasks()
         {
@@ -220,10 +217,7 @@ public sealed class StarBreakerGame : Game
                 _ui = CreateDemoUi(_pixel, text => _inputText = text);
         }
 
-        public static void FinalizeDemoLoading()
-        {
-                TileMap.ReleaseGcForLoading();
-        }
+        public static void FinalizeDemoLoading() => TileMap.ReleaseGcForLoading();
 
         public void RegisterDemoBlueprint()
         {
@@ -247,10 +241,7 @@ public sealed class StarBreakerGame : Game
                 UpdateCamera(_demoEntity.Position);
         }
 
-        public void OnEnterInGame()
-        {
-                ResetElapsedTime();
-        }
+        public void OnEnterInGame() => ResetElapsedTime();
 
         public void OnExitInGame()
         {

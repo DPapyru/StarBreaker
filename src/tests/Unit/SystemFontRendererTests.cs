@@ -21,18 +21,12 @@ public sealed class SystemFontRendererTests : IDisposable
         /// <summary>
         /// 在每个测试执行前重置 AssetManager 静态状态，避免根目录配置相互干扰。
         /// </summary>
-        public SystemFontRendererTests()
-        {
-                AssetManager.Reset();
-        }
+        public SystemFontRendererTests() => AssetManager.Reset();
 
         /// <summary>
         /// 在每个测试执行后重置 AssetManager 静态状态。
         /// </summary>
-        public void Dispose()
-        {
-                AssetManager.Reset();
-        }
+        public void Dispose() => AssetManager.Reset();
         /// <summary>
         /// 验证本地 assets 字体覆盖路径优先级高于额外候选与系统字体路径。
         /// </summary>

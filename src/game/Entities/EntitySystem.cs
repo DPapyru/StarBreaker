@@ -28,10 +28,7 @@ public static class EntitySystem
         public static ReadOnlySpan<Entity> Pool => _pool;
         public static ReadOnlySpan<Entity> ActiveEntities => CollectionsMarshal.AsSpan(_activeEntities);
 
-        static EntitySystem()
-        {
-                Initialize(DefaultCapacity);
-        }
+        static EntitySystem() => Initialize(DefaultCapacity);
 
         public static void Initialize(int capacity = DefaultCapacity, bool clearBlueprints = false)
         {
@@ -98,20 +95,11 @@ public static class EntitySystem
                 return blueprint;
         }
 
-        public static bool TryGetBlueprint(string typeId, [NotNullWhen(true)] out EntityBlueprint? blueprint)
-        {
-                return _blueprints.TryGetValue(typeId, out blueprint);
-        }
+        public static bool TryGetBlueprint(string typeId, [NotNullWhen(true)] out EntityBlueprint? blueprint) => _blueprints.TryGetValue(typeId, out blueprint);
 
-        public static bool UnregisterBlueprint(string typeId)
-        {
-                return _blueprints.Remove(typeId);
-        }
+        public static bool UnregisterBlueprint(string typeId) => _blueprints.Remove(typeId);
 
-        public static void ClearBlueprints()
-        {
-                _blueprints.Clear();
-        }
+        public static void ClearBlueprints() => _blueprints.Clear();
 
         public static Entity Spawn(
                 string typeId,
@@ -174,10 +162,7 @@ public static class EntitySystem
                 return true;
         }
 
-        public static bool Despawn(EntityHandle handle)
-        {
-                return TryGetEntity(handle, out Entity? entity) && Despawn(entity);
-        }
+        public static bool Despawn(EntityHandle handle) => TryGetEntity(handle, out Entity? entity) && Despawn(entity);
 
         public static void DespawnAll()
         {
@@ -308,10 +293,7 @@ public static class EntitySystem
                 return (uint)slot < (uint)_pool.Length && ReferenceEquals(_pool[slot], entity);
         }
 
-        public static void BeginIteration()
-        {
-                _iterationDepth++;
-        }
+        public static void BeginIteration() => _iterationDepth++;
 
         public static void EndIteration()
         {

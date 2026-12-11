@@ -47,10 +47,7 @@ public static class DaemonProtocol
                 WriteIndented = false,
         };
 
-        public static string GetBuildStamp()
-        {
-                return typeof(Program).Assembly.ManifestModule.ModuleVersionId.ToString("N");
-        }
+        public static string GetBuildStamp() => typeof(Program).Assembly.ManifestModule.ModuleVersionId.ToString("N");
 
         public static string GetDefaultSocketPath(string repoRoot)
         {
@@ -68,10 +65,7 @@ public static class DaemonProtocol
                 return GetDefaultSocketPath(repoRoot);
         }
 
-        public static string GetPidFilePath(string socketPath)
-        {
-                return socketPath + ".pid";
-        }
+        public static string GetPidFilePath(string socketPath) => socketPath + ".pid";
 
         public static string FormatStatusLine(DaemonResponse status)
         {
@@ -82,10 +76,7 @@ public static class DaemonProtocol
                 );
         }
 
-        public static string Serialize<T>(T value)
-        {
-                return JsonSerializer.Serialize(value, JsonOptions);
-        }
+        public static string Serialize<T>(T value) => JsonSerializer.Serialize(value, JsonOptions);
 
         public static T? Deserialize<T>(string jsonLine)
         {

@@ -61,20 +61,11 @@ public sealed class DamageComponent
                 return CurrentHitId;
         }
 
-        public void EndAttack()
-        {
-                Enabled = false;
-        }
+        public void EndAttack() => Enabled = false;
 
-        public void AddEntry(in DamageEntry entry)
-        {
-                Entries.Add(entry);
-        }
+        public void AddEntry(in DamageEntry entry) => Entries.Add(entry);
 
-        public void ClearEntries()
-        {
-                Entries.Clear();
-        }
+        public void ClearEntries() => Entries.Clear();
 
         public void StackMultiplicativeBonus(float factor)
         {

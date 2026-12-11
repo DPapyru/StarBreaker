@@ -105,10 +105,7 @@ public sealed partial class SymbolQueryEngine
                 }
         }
 
-        public static bool IsProducerCandidate(IMethodSymbol method)
-        {
-                return !method.IsImplicitlyDeclared && method.MethodKind == MethodKind.Ordinary;
-        }
+        public static bool IsProducerCandidate(IMethodSymbol method) => !method.IsImplicitlyDeclared && method.MethodKind == MethodKind.Ordinary;
 
         public static bool TryGetProducedType(
                 IMethodSymbol method,

@@ -164,10 +164,7 @@ public static class DamageSystem
         public static DamageCalculationResult CalculateDamage(
                 DamageComponent damage,
                 DefenseComponent? defense = null
-        )
-        {
-                return CalculateDamageCore(damage, defense, null);
-        }
+        ) => CalculateDamageCore(damage, defense, null);
 
         public static DamageCalculationResult CalculateDamage(
                 DamageComponent damage,

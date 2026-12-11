@@ -241,10 +241,7 @@ public static class DraftEditApplier
                 return first.StartLine == second.StartLine && first.Kind == second.Kind;
         }
 
-        public static bool IsRangeOperation(DraftOpKind kind)
-        {
-                return kind is DraftOpKind.ReplaceRange or DraftOpKind.DeleteRange;
-        }
+        public static bool IsRangeOperation(DraftOpKind kind) => kind is DraftOpKind.ReplaceRange or DraftOpKind.DeleteRange;
 
         public static string ApplyOperationsInMemory(
                 IReadOnlyList<string> sourceLines,

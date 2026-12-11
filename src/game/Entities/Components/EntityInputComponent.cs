@@ -66,10 +66,7 @@ public sealed partial class EntityInputComponent
                 MoveIntent = move;
         }
 
-        public void SetAction(EntityActionIntent action, bool active)
-        {
-                SetActionMask((uint)action, active);
-        }
+        public void SetAction(EntityActionIntent action, bool active) => SetActionMask((uint)action, active);
 
         public void SetActionMask(uint mask, bool active)
         {
@@ -82,10 +79,7 @@ public sealed partial class EntityInputComponent
                 HeldActions &= ~mask;
         }
 
-        public void SetFacingX(int facingX)
-        {
-                _facingX = InputDirectionHelper.NormalizeFacingX(facingX);
-        }
+        public void SetFacingX(int facingX) => _facingX = InputDirectionHelper.NormalizeFacingX(facingX);
 
         public void UpdateFrame(
                 float dt,

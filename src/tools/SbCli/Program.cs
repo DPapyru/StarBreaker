@@ -31,10 +31,7 @@ public sealed class ParsedCommand
 
 public static partial class Program
 {
-        public static int Main(string[] args)
-        {
-                return Run(args, Console.In, Console.Out, Console.Error);
-        }
+        public static int Main(string[] args) => Run(args, Console.In, Console.Out, Console.Error);
 
         public static int Run(
                 string[] args,

@@ -64,10 +64,7 @@ public readonly record struct InputBinding
                         : new InputBinding(InputBindingKind.Keyboard, key, default);
         }
 
-        public static InputBinding FromMouse(MouseButton button)
-        {
-                return new InputBinding(InputBindingKind.Mouse, Keys.None, button);
-        }
+        public static InputBinding FromMouse(MouseButton button) => new InputBinding(InputBindingKind.Mouse, Keys.None, button);
 
         public string ToDisplayString()
         {
@@ -92,10 +89,7 @@ public sealed class GameSettings
         public readonly InputBinding[] _bindings = new InputBinding[AllActions.Length];
         public int _targetFps = DefaultTargetFps;
 
-        public GameSettings()
-        {
-                ResetToDefaults();
-        }
+        public GameSettings() => ResetToDefaults();
 
         public int TargetFps
         {
@@ -172,10 +166,7 @@ public sealed class GameSettings
                 return FrameSkipEnabled;
         }
 
-        public InputBinding GetBinding(BindableAction action)
-        {
-                return _bindings[GetActionIndex(action)];
-        }
+        public InputBinding GetBinding(BindableAction action) => _bindings[GetActionIndex(action)];
 
         public void SetBinding(BindableAction action, InputBinding binding)
         {
@@ -188,20 +179,11 @@ public sealed class GameSettings
                 _bindings[targetIndex] = binding;
         }
 
-        public void BindKey(BindableAction action, Keys key)
-        {
-                SetBinding(action, InputBinding.FromKey(key));
-        }
+        public void BindKey(BindableAction action, Keys key) => SetBinding(action, InputBinding.FromKey(key));
 
-        public void BindMouseButton(BindableAction action, MouseButton button)
-        {
-                SetBinding(action, InputBinding.FromMouse(button));
-        }
+        public void BindMouseButton(BindableAction action, MouseButton button) => SetBinding(action, InputBinding.FromMouse(button));
 
-        public void ClearBinding(BindableAction action)
-        {
-                SetBinding(action, InputBinding.None);
-        }
+        public void ClearBinding(BindableAction action) => SetBinding(action, InputBinding.None);
 
         public void ResetBindingsToDefaults()
         {

@@ -26,10 +26,7 @@ public sealed class DefenseComponent
                 SetResistance(DamageType.Physical, physicalResistance);
         }
 
-        public float GetDefense(DamageType type)
-        {
-                return _defenses.TryGetValue(type, out float value) ? value : 0f;
-        }
+        public float GetDefense(DamageType type) => _defenses.TryGetValue(type, out float value) ? value : 0f;
 
         public void SetDefense(DamageType type, float value)
         {
@@ -37,10 +34,7 @@ public sealed class DefenseComponent
                 _defenses[type] = value;
         }
 
-        public float GetResistance(DamageType type)
-        {
-                return _resistances.TryGetValue(type, out float value) ? value : 1f;
-        }
+        public float GetResistance(DamageType type) => _resistances.TryGetValue(type, out float value) ? value : 1f;
 
         public void SetResistance(DamageType type, float value)
         {

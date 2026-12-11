@@ -48,18 +48,12 @@ public sealed class HeadlessFrameIntegrationTests : IDisposable
                 /// 创建一个可追踪释放次数的生命周期测试资产实例。
                 /// </summary>
                 /// <param name="name">资产标识名称。</param>
-                public LifecycleTrackedAsset(string name)
-                {
-                        Name = name;
-                }
+                public LifecycleTrackedAsset(string name) => Name = name;
 
                 /// <summary>
                 /// 递增释放计数。
                 /// </summary>
-                public void Dispose()
-                {
-                        DisposeCount++;
-                }
+                public void Dispose() => DisposeCount++;
         }
 
         /// <summary>
@@ -77,10 +71,7 @@ public sealed class HeadlessFrameIntegrationTests : IDisposable
         /// <summary>
         /// 在每个集成测试执行后重置静态资产管理系统状态。
         /// </summary>
-        public void Dispose()
-        {
-                AssetManager.Reset();
-        }
+        public void Dispose() => AssetManager.Reset();
 
         /// <summary>
         /// 验证 UI 捕获输入时会阻断实体的键盘与指针移动，直到 UI 焦点释放。

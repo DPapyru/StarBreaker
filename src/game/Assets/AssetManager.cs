@@ -15,10 +15,7 @@ public static partial class AssetManager
         public static GraphicsDevice? _graphicsDevice;
         public static string? _rootDirectory;
 
-        static AssetManager()
-        {
-                RegisterBuiltInLoaders();
-        }
+        static AssetManager() => RegisterBuiltInLoaders();
 
         public static GraphicsDevice? GraphicsDevice => _graphicsDevice;
 
@@ -191,10 +188,7 @@ public static partial class AssetManager
         }
 
         public static bool HasLoader<T>()
-                where T : notnull
-        {
-                return _loaders.ContainsKey(typeof(T));
-        }
+                where T : notnull => _loaders.ContainsKey(typeof(T));
 
         public static T InvokeLoader<T>(AssetLoadContext context)
                 where T : notnull
@@ -221,10 +215,7 @@ public static partial class AssetManager
                 return value;
         }
 
-        public static AssetLoadContext CreateLoadContext(string normalizedKey, string normalizedScope)
-        {
-                return new AssetLoadContext(normalizedKey, normalizedScope, _rootDirectory, _graphicsDevice);
-        }
+        public static AssetLoadContext CreateLoadContext(string normalizedKey, string normalizedScope) => new AssetLoadContext(normalizedKey, normalizedScope, _rootDirectory, _graphicsDevice);
 
         public static void ExecuteEntryLoad(AssetEntry entry)
         {

@@ -623,10 +623,7 @@ public static class ProjectMetadataLoader
                 return string.Equals(Path.GetFileName(path), replacedReferenceFileName, StringComparison.OrdinalIgnoreCase);
         }
 
-        public static long GetLastWriteTicksOrZero(string path)
-        {
-                return File.Exists(path) ? File.GetLastWriteTimeUtc(path).Ticks : 0L;
-        }
+        public static long GetLastWriteTicksOrZero(string path) => File.Exists(path) ? File.GetLastWriteTimeUtc(path).Ticks : 0L;
 
         public static void SaveCache(string cachePath, ProjectMetadata metadata)
         {

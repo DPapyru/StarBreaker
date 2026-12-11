@@ -53,20 +53,14 @@ public static class UiControls
                 string text,
                 float fontSize = SystemFontRenderer.DefaultFontSize,
                 bool centered = false
-        )
-        {
-                return Label(fontRenderer, bounds, textColor, () => text, fontSize, centered);
-        }
+        ) => Label(fontRenderer, bounds, textColor, () => text, fontSize, centered);
 
         public static UiView.Element Button(
             Texture2D pixel,
             Rectangle bounds,
             Color color,
             Action onClick
-        )
-        {
-                return Button(pixel, bounds, color, onClick, null, (Func<string>?)null);
-        }
+        ) => Button(pixel, bounds, color, onClick, null, (Func<string>?)null);
 
         public static UiView.Element Button(
                 Texture2D? pixel,

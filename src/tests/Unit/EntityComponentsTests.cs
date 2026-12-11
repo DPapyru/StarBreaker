@@ -19,10 +19,7 @@ public sealed class EntityComponentsTests
         /// <summary>
         /// 在每个测试运行前初始化实体池并清空蓝图。
         /// </summary>
-        public EntityComponentsTests()
-        {
-                EntitySystem.Initialize(16, clearBlueprints: true);
-        }
+        public EntityComponentsTests() => EntitySystem.Initialize(16, clearBlueprints: true);
 
         /// <summary>
         /// 验证移动意图向量归一化以及动作按下、持续与释放的边沿状态追踪。

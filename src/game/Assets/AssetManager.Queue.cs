@@ -131,10 +131,7 @@ public static partial class AssetManager
                 return $"{batchPrefix} ({batchIndex + 1}/{batchCount})";
         }
 
-        static partial void ClearPendingQueue()
-        {
-                _pendingQueue.Clear();
-        }
+        static partial void ClearPendingQueue() => _pendingQueue.Clear();
 
         static partial void CancelPendingByKey(string normalizedKey)
         {

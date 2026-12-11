@@ -53,10 +53,7 @@ public sealed class AssetManagerLoadersTests : IDisposable
         /// <summary>
         /// 在每个测试执行前重置 AssetManager 静态状态。
         /// </summary>
-        public AssetManagerLoadersTests()
-        {
-                AssetManager.Reset();
-        }
+        public AssetManagerLoadersTests() => AssetManager.Reset();
 
         /// <summary>
         /// 在每个测试执行后重置 AssetManager 状态并清理测试期间创建的临时目录。

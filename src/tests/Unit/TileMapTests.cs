@@ -63,10 +63,7 @@ public sealed class TileMapTests
                 int width,
                 int height,
                 int tileSize
-        )
-        {
-                Assert.Throws<ArgumentOutOfRangeException>(() => new TileMap(width, height, tileSize));
-        }
+        ) => Assert.Throws<ArgumentOutOfRangeException>(() => new TileMap(width, height, tileSize));
 
         /// <summary>
         /// 验证设置瓦片时按网格位置存储并正确维护最大高程值。
@@ -220,8 +217,5 @@ public sealed class TileMapTests
         [InlineData(-1, 16, -1)]
         [InlineData(-16, 16, -1)]
         [InlineData(-17, 16, -2)]
-        public void FloorDiv_HandlesPositiveAndNegativeValues(int value, int divisor, int expected)
-        {
-                Assert.Equal(expected, TileMap.FloorDiv(value, divisor));
-        }
+        public void FloorDiv_HandlesPositiveAndNegativeValues(int value, int divisor, int expected) => Assert.Equal(expected, TileMap.FloorDiv(value, divisor));
 }

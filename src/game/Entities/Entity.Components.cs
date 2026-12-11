@@ -72,10 +72,7 @@ public partial class Entity
                 return removed;
         }
 
-        public void ClearComponents()
-        {
-                _components.Clear();
-        }
+        public void ClearComponents() => _components.Clear();
 
         public bool HasExactComponent(Type componentType)
         {

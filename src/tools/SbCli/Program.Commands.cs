@@ -383,8 +383,5 @@ public static partial class Program
                 };
         }
 
-        public static bool IsCSharpPath(string path)
-        {
-                return path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase);
-        }
+        public static bool IsCSharpPath(string path) => path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase);
 }

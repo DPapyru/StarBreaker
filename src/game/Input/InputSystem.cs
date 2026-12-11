@@ -92,15 +92,9 @@ public static class InputSystem
                 TickUpdateCount = 0;
         }
 
-        public static bool IsSameTickSubStep(long tickId)
-        {
-                return HasActiveTickId && tickId == CurrentTickId;
-        }
+        public static bool IsSameTickSubStep(long tickId) => HasActiveTickId && tickId == CurrentTickId;
 
-        public static void Update(bool isActive, Rectangle viewport)
-        {
-                Update(isActive, viewport, Keyboard.GetState(), Mouse.GetState());
-        }
+        public static void Update(bool isActive, Rectangle viewport) => Update(isActive, viewport, Keyboard.GetState(), Mouse.GetState());
 
         public static void Update(
                 bool isActive,
@@ -246,20 +240,11 @@ public static class InputSystem
                 PendingTextInput.Clear();
         }
 
-        public static bool IsKeyDown(Keys key)
-        {
-                return CurrentKeyboard.IsKeyDown(key);
-        }
+        public static bool IsKeyDown(Keys key) => CurrentKeyboard.IsKeyDown(key);
 
-        public static bool IsKeyPressed(Keys key)
-        {
-                return CurrentKeyboard.IsKeyDown(key) && PreviousKeyboard.IsKeyUp(key);
-        }
+        public static bool IsKeyPressed(Keys key) => CurrentKeyboard.IsKeyDown(key) && PreviousKeyboard.IsKeyUp(key);
 
-        public static bool IsKeyReleased(Keys key)
-        {
-                return CurrentKeyboard.IsKeyUp(key) && PreviousKeyboard.IsKeyDown(key);
-        }
+        public static bool IsKeyReleased(Keys key) => CurrentKeyboard.IsKeyUp(key) && PreviousKeyboard.IsKeyDown(key);
 
         public static ButtonState GetMouseButtonState(MouseState state, MouseButton button)
         {
@@ -272,10 +257,7 @@ public static class InputSystem
                 };
         }
 
-        public static bool IsMouseDown(MouseButton button)
-        {
-                return GetMouseButtonState(CurrentMouse, button) == ButtonState.Pressed;
-        }
+        public static bool IsMouseDown(MouseButton button) => GetMouseButtonState(CurrentMouse, button) == ButtonState.Pressed;
 
         public static bool IsMousePressed(MouseButton button)
         {

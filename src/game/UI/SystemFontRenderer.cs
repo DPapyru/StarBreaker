@@ -782,10 +782,7 @@ public sealed class SystemFontRenderer : IDisposable
                 }
         }
 
-        public static bool IsValidFontSize(float fontSize)
-        {
-                return !float.IsNaN(fontSize) && !float.IsInfinity(fontSize) && fontSize > 0f;
-        }
+        public static bool IsValidFontSize(float fontSize) => !float.IsNaN(fontSize) && !float.IsInfinity(fontSize) && fontSize > 0f;
 
         public void Dispose()
         {
@@ -807,10 +804,7 @@ public sealed class SystemFontRenderer : IDisposable
                 public readonly GraphicsDevice _graphicsDevice;
                 public readonly List<Texture2D> _textures = new();
 
-                public FnaTexture2DManager(GraphicsDevice graphicsDevice)
-                {
-                        _graphicsDevice = graphicsDevice;
-                }
+                public FnaTexture2DManager(GraphicsDevice graphicsDevice) => _graphicsDevice = graphicsDevice;
 
                 public object CreateTexture(int width, int height)
                 {
@@ -885,10 +879,7 @@ public sealed class SystemFontRenderer : IDisposable
                 public readonly FnaTexture2DManager _textureManager;
                 public SpriteBatch? ActiveSpriteBatch;
 
-                public FnaFontStashRenderer(FnaTexture2DManager textureManager)
-                {
-                        _textureManager = textureManager;
-                }
+                public FnaFontStashRenderer(FnaTexture2DManager textureManager) => _textureManager = textureManager;
 
                 public ITexture2DManager TextureManager => _textureManager;
 
