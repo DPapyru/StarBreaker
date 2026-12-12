@@ -39,6 +39,7 @@ public static class PlayerRenderer
                         return FrontOrder;
 
                 if (depth > 0f)
+                {
                         return [
                                 PlayerPart.RightUpperArm, PlayerPart.RightForearm, PlayerPart.RightHand,
                                 PlayerPart.RightThigh, PlayerPart.RightShin, PlayerPart.RightFoot,
@@ -46,6 +47,7 @@ public static class PlayerRenderer
                                 PlayerPart.LeftThigh, PlayerPart.LeftShin, PlayerPart.LeftFoot,
                                 PlayerPart.LeftUpperArm, PlayerPart.LeftForearm, PlayerPart.LeftHand
                         ];
+                }
 
                 return [
                         PlayerPart.LeftUpperArm, PlayerPart.LeftForearm, PlayerPart.LeftHand,

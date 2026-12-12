@@ -799,7 +799,9 @@ public sealed class HeadlessFrameIntegrationTests : IDisposable
                                 Assert.True(value < previousValue);
                                 Vector3 hue = color.ToVector3() * (255f / value);
                                 foreach (Vector3 previousHue in hues)
+                                {
                                         Assert.True(Vector3.Distance(previousHue, hue) > 0.5f);
+                                }
                                 hues.Add(hue);
                                 previousValue = value;
                                 if (i == 0)
