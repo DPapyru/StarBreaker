@@ -677,6 +677,7 @@ public sealed class HeadlessFrameIntegrationTests : IDisposable
                 EntitySystem.DespawnAll();
                 VerifyPlayerMovement(fps, ref tickId);
                 VerifyProjection();
+                VerifyFacingColors();
         }
 
         private static void VerifyPlayerMovement(int fps, ref long tickId)
@@ -694,10 +695,11 @@ public sealed class HeadlessFrameIntegrationTests : IDisposable
                 var pose = player.GetComponent<PlayerPose>();
                 Assert.Equal(MathHelper.PiOver2, motion.FacingAngle);
                 Assert.Equal(16, pose.Bones.Length);
+                var standingColors = new HashSet<Color>();
                 foreach (PlayerBone bone in pose.Bones)
                 {
                         Assert.Equal(MathHelper.PiOver2, bone.FacingRadians);
-                        Assert.Equal(PlayerRenderer.FacingColor(MathHelper.PiOver2), PlayerRenderer.FacingColor(bone.FacingRadians));
+                        Assert.True(standingColors.Add(PlayerRenderer.FacingColor(bone.Part, bone.FacingRadians)));
                         Assert.True(PlayerRenderer.Project(Vector2.Zero, bone.Start, bone.End).Length > 0f);
                 }
                 StepTick(ref tickId, dt, CreateMouse(), Keys.Space);
@@ -712,8 +714,8 @@ public sealed class HeadlessFrameIntegrationTests : IDisposable
                 Assert.Equal(PlayerLocomotion.WalkSpeed, motion.Velocity.X);
                 Assert.Equal(motion.FacingAngle, pose.Bones[(int)PlayerPart.UpperBody].FacingRadians);
                 Assert.NotEqual(
-                        PlayerRenderer.FacingColor(pose.Bones[(int)PlayerPart.LeftHand].FacingRadians),
-                        PlayerRenderer.FacingColor(pose.Bones[(int)PlayerPart.UpperBody].FacingRadians)
+                        PlayerRenderer.FacingColor(PlayerPart.LeftHand, pose.Bones[(int)PlayerPart.LeftHand].FacingRadians),
+                        PlayerRenderer.FacingColor(PlayerPart.LeftHand, motion.FacingAngle)
                 );
                 StepRepeated(ref tickId, fps / 30, dt, CreateMouse());
                 StepRepeated(ref tickId, fps / 10, dt, CreateMouse(), Keys.D);
@@ -777,19 +779,34 @@ public sealed class HeadlessFrameIntegrationTests : IDisposable
                 Assert.Equal(0f, projection.Rotation);
                 Assert.Equal(MathF.Sqrt(41f), end.Length());
                 Assert.Equal(-MathHelper.PiOver2, PlayerRenderer.Project(foot, Vector3.Zero, Vector3.UnitZ).Rotation);
-                Assert.Equal(PlayerRenderer.FacingColor(MathHelper.PiOver4), PlayerRenderer.FacingColor(-MathHelper.PiOver4));
+        }
+
+        private static void VerifyFacingColors()
+        {
                 ReadOnlySpan<float> degrees = [0f, 30f, 45f, 90f, 135f, 150f, 180f];
                 var colors = new HashSet<Color>();
-                for (int i = 0; i < degrees.Length; ++i)
+                foreach (PlayerPart part in Enum.GetValues<PlayerPart>())
                 {
-                        Color color = PlayerRenderer.FacingColor(MathHelper.ToRadians(degrees[i]));
-                        Assert.True(colors.Add(color));
-                        if (i == 0)
-                                continue;
+                        Vector3 hue = PlayerRenderer.FacingColor(part, 0f).ToVector3();
+                        int previousValue = 256;
+                        for (int i = 0; i < degrees.Length; ++i)
+                        {
+                                float angle = MathHelper.ToRadians(degrees[i]);
+                                Color color = PlayerRenderer.FacingColor(part, angle);
+                                Assert.True(colors.Add(color));
+                                Assert.Equal(color, PlayerRenderer.FacingColor(part, -angle));
+                                int value = Math.Max(color.R, Math.Max(color.G, color.B));
+                                Assert.True(value < previousValue);
+                                Assert.InRange(Vector3.Distance(hue * (value / 255f), color.ToVector3()), 0f, 0.01f);
+                                previousValue = value;
+                                if (i == 0)
+                                        continue;
 
-                        float middle = MathHelper.ToRadians((degrees[i - 1] + degrees[i]) * 0.5f);
-                        Assert.Equal(PlayerRenderer.FacingColor(MathHelper.ToRadians(degrees[i - 1])), PlayerRenderer.FacingColor(middle - 0.001f));
-                        Assert.Equal(color, PlayerRenderer.FacingColor(middle + 0.001f));
+                                float middle = MathHelper.ToRadians((degrees[i - 1] + degrees[i]) * 0.5f);
+                                Color previous = PlayerRenderer.FacingColor(part, MathHelper.ToRadians(degrees[i - 1]));
+                                Assert.Equal(previous, PlayerRenderer.FacingColor(part, middle - 0.001f));
+                                Assert.Equal(color, PlayerRenderer.FacingColor(part, middle + 0.001f));
+                        }
                 }
         }
 
