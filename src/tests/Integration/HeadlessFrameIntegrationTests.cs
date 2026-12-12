@@ -787,7 +787,7 @@ public sealed class HeadlessFrameIntegrationTests : IDisposable
                 var colors = new HashSet<Color>();
                 foreach (PlayerPart part in Enum.GetValues<PlayerPart>())
                 {
-                        Vector3 hue = PlayerRenderer.FacingColor(part, 0f).ToVector3();
+                        var hues = new List<Vector3>();
                         int previousValue = 256;
                         for (int i = 0; i < degrees.Length; ++i)
                         {
@@ -797,7 +797,10 @@ public sealed class HeadlessFrameIntegrationTests : IDisposable
                                 Assert.Equal(color, PlayerRenderer.FacingColor(part, -angle));
                                 int value = Math.Max(color.R, Math.Max(color.G, color.B));
                                 Assert.True(value < previousValue);
-                                Assert.InRange(Vector3.Distance(hue * (value / 255f), color.ToVector3()), 0f, 0.01f);
+                                Vector3 hue = color.ToVector3() * (255f / value);
+                                foreach (Vector3 previousHue in hues)
+                                        Assert.True(Vector3.Distance(previousHue, hue) > 0.5f);
+                                hues.Add(hue);
                                 previousValue = value;
                                 if (i == 0)
                                         continue;

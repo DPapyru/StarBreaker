@@ -81,7 +81,8 @@ public static class PlayerRenderer
 
                 const int partCount = (int)PlayerPart.RightFoot + 1;
                 const int hueStride = 5;
-                float hue = (int)part * hueStride % partCount * 6f / partCount;
+                float baseHue = (int)part * hueStride % partCount * 6f / partCount;
+                float hue = (baseHue + slot * 6f / angles.Length) % 6f;
                 float value = 1f - slot * 0.075f;
                 float x = value * (1f - MathF.Abs(hue % 2f - 1f));
                 return hue switch
