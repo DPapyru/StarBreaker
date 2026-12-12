@@ -8,11 +8,14 @@ namespace StarBreaker.Players;
 
 public static class PlayerRenderer
 {
+        private static readonly PlayerPart[] FrontOrder = Enum.GetValues<PlayerPart>();
+
         public static void Draw(SpriteBatch batch, Texture2D pixel, Vector2 foot, ReadOnlySpan<PlayerBone> bones)
         {
                 float scale = StandingScale(batch.GraphicsDevice.Viewport.Height);
-                foreach (PlayerBone bone in bones)
+                foreach (PlayerPart part in DrawOrder(bones))
                 {
+                        PlayerBone bone = bones[(int)part];
                         var (center, length, rotation) = Project(foot, bone.Start, bone.End, scale);
                         float width = bone.Part switch
                         {
@@ -27,6 +30,30 @@ public static class PlayerRenderer
                                 new Vector2(0.5f), new Vector2(MathF.Max(1f, length), width * scale), SpriteEffects.None, 0f
                         );
                 }
+        }
+
+        public static ReadOnlySpan<PlayerPart> DrawOrder(ReadOnlySpan<PlayerBone> bones)
+        {
+                float depth = bones[(int)PlayerPart.LeftUpperArm].Start.Y - bones[(int)PlayerPart.RightUpperArm].Start.Y;
+                if (MathF.Abs(depth) <= 0.0001f)
+                        return FrontOrder;
+
+                if (depth > 0f)
+                        return [
+                                PlayerPart.RightUpperArm, PlayerPart.RightForearm, PlayerPart.RightHand,
+                                PlayerPart.RightThigh, PlayerPart.RightShin, PlayerPart.RightFoot,
+                                PlayerPart.LowerBody, PlayerPart.UpperBody, PlayerPart.Neck, PlayerPart.Head,
+                                PlayerPart.LeftThigh, PlayerPart.LeftShin, PlayerPart.LeftFoot,
+                                PlayerPart.LeftUpperArm, PlayerPart.LeftForearm, PlayerPart.LeftHand
+                        ];
+
+                return [
+                        PlayerPart.LeftUpperArm, PlayerPart.LeftForearm, PlayerPart.LeftHand,
+                        PlayerPart.LeftThigh, PlayerPart.LeftShin, PlayerPart.LeftFoot,
+                        PlayerPart.LowerBody, PlayerPart.UpperBody, PlayerPart.Neck, PlayerPart.Head,
+                        PlayerPart.RightThigh, PlayerPart.RightShin, PlayerPart.RightFoot,
+                        PlayerPart.RightUpperArm, PlayerPart.RightForearm, PlayerPart.RightHand
+                ];
         }
 
         public static Vector2 ProjectFoot(Vector2 position, float footZ, int elevationStep, Vector2 camera) =>

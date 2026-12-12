@@ -38,14 +38,31 @@ public sealed class PlayerPoseTests
                 PlayerBone[] standing = pose.Bones.ToArray();
                 Assert.Equal(16, standing.Length);
                 Assert.All(standing, part => Assert.Equal(Front, part.FacingRadians));
+                Assert.Equal(Enum.GetValues<PlayerPart>(), PlayerRenderer.DrawOrder(standing).ToArray());
+                pose.Update(Vector2.Zero, 0f, false, true, Dt);
+                VerifyOcclusion(pose, PlayerPart.LeftUpperArm, PlayerPart.RightUpperArm);
 
                 pose.Update(Vector2.Zero, MathF.PI, false, true, Dt);
+                VerifyOcclusion(pose, PlayerPart.RightUpperArm, PlayerPart.LeftUpperArm);
                 foreach (PlayerPart hand in new[] { PlayerPart.LeftHand, PlayerPart.RightHand })
                 {
                         Vector3 before = standing[(int)hand].Start - standing[(int)PlayerPart.UpperBody].End;
                         Vector3 after = pose.Bones[(int)hand].Start - pose.Bones[(int)PlayerPart.UpperBody].End;
                         Assert.InRange(Vector3.Distance(new Vector3(-before.Y, before.X, before.Z), after), 0f, 0.0001f);
                 }
+        }
+
+        private static void VerifyOcclusion(PlayerPose pose, PlayerPart far, PlayerPart near)
+        {
+                PlayerPart[] order = PlayerRenderer.DrawOrder(pose.Bones).ToArray();
+                Assert.Equal(16, order.Length);
+                for (int i = 0; i < 6; ++i)
+                {
+                        Assert.InRange(Array.IndexOf(order, far + i), 0, 5);
+                        Assert.InRange(Array.IndexOf(order, near + i), 10, 15);
+                }
+                Assert.InRange(Array.IndexOf(order, PlayerPart.Head), 6, 9);
+                Assert.InRange(Array.IndexOf(order, PlayerPart.LowerBody), 6, 9);
         }
 
         /// <summary>Collinear and unreachable targets preserve both lengths.</summary>
