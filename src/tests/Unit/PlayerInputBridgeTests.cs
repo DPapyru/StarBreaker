@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using StarBreaker.Entities.Components;
 using StarBreaker.Input;
+using StarBreaker.Players;
 using StarBreaker.States;
 using Xunit;
 
@@ -282,8 +283,10 @@ public sealed class PlayerInputBridgeTests : IDisposable
         /// <summary>
         /// 验证 SampleActions 掩码映射、ResolveFacingX 朝向解析以及 SampleInto 写入 EntityInputComponent 与锁朝向行为。
         /// </summary>
-        [Fact]
-        public void SampleActions_ResolveFacingX_And_SampleInto_DriveEntityInputComponent()
+        [Theory]
+        [InlineData(30)]
+        [InlineData(60)]
+        public void SampleInto_DrivesActionsFacingAndPlayerLocomotion(int fps)
         {
                 var settings = new GameSettings();
                 var input = new EntityInputComponent();
@@ -345,6 +348,117 @@ public sealed class PlayerInputBridgeTests : IDisposable
                 UpdateInput(CreateMouse(), Keys.D);
                 PlayerInputBridge.SampleInto(settings, input, 1f / 60f);
                 Assert.Equal(1, input.FacingX);
+
+                VerifyMovementBindings(fps, Keys.D);
+                VerifyMovementBindings(fps, Keys.Right);
+                VerifyBackwardTurn(fps, Keys.A);
+                VerifyBackwardTurn(fps, Keys.A, Keys.W);
+                VerifyReleaseCancelsSprint(fps);
+                VerifySprintPreservesCommand(fps);
+        }
+
+        private sealed class Player(int fps)
+        {
+                public readonly GameSettings Settings = new();
+                public readonly EntityInputComponent Input = new();
+                public readonly PlayerLocomotion Motion = new();
+
+                public void Hold(int ticksAt30Hz, params Keys[] keys)
+                {
+                        for (int i = 0; i < ticksAt30Hz * fps / 30; i++)
+                        {
+                                UpdateInput(CreateMouse(), keys);
+                                Motion.SampleAndUpdate(Settings, Input, 1f / fps);
+                        }
+                }
+        }
+
+        private static void VerifyMovementBindings(int fps, Keys right)
+        {
+                var player = new Player(fps);
+                if (right != Keys.D)
+                {
+                        player.Settings.BindKey(BindableAction.MoveRight, right);
+                        player.Hold(1, Keys.D);
+                        Assert.Equal(Vector2.Zero, player.Motion.Velocity);
+                }
+
+                player.Hold(2, right);
+                Assert.Equal(Vector2.UnitX * PlayerLocomotion.WalkSpeed, player.Motion.Velocity);
+                player.Hold(1);
+                Assert.Equal(Vector2.Zero, player.Motion.Velocity);
+                player.Hold(1, right);
+                Assert.True(player.Motion.IsSprinting);
+                Assert.True(player.Motion.Velocity.X > PlayerLocomotion.WalkSpeed);
+                player.Hold(15, right);
+                Assert.True(player.Motion.IsSprinting);
+                player.Hold(1);
+                Assert.False(player.Motion.IsSprinting);
+                player.Hold(15, Keys.S);
+                Assert.Equal(MathF.PI / 2, player.Motion.FacingAngle, 5);
+                player.Hold(1, Keys.W);
+                Assert.True(player.Motion.IsBackpedaling);
+                Assert.Equal(MathF.PI / 2, player.Motion.FacingAngle, 5);
+        }
+
+        private static void VerifyBackwardTurn(int fps, params Keys[] keys)
+        {
+                var player = new Player(fps);
+                PlayerLocomotion motion = player.Motion;
+                player.Hold(3, keys);
+                Assert.True(motion.IsBackpedaling);
+                Assert.Equal(0f, motion.FacingAngle);
+                Assert.True(motion.Velocity.X < 0f);
+                player.Hold(1);
+                player.Hold(6, keys);
+                Assert.Equal(0f, motion.FacingAngle, 5);
+                Assert.Equal(1, player.Input.FacingX);
+                Assert.False(motion.IsSprinting);
+                player.Hold(3, keys);
+                Assert.True(motion.IsTurning);
+                Assert.Equal(MathF.PI / 2, MathF.Abs(motion.FacingAngle), 5);
+                Assert.Equal(PlayerLocomotion.WalkSpeed, motion.Velocity.Length(), 4);
+                Assert.False(motion.IsSprinting);
+                player.Hold(3, keys);
+                Assert.False(motion.IsTurning);
+                Assert.False(motion.IsBackpedaling);
+                Assert.Equal(-1, motion.FacingX);
+                Assert.True(motion.IsSprinting);
+                Assert.True(motion.Velocity.Length() > PlayerLocomotion.WalkSpeed);
+        }
+
+        private static void VerifyReleaseCancelsSprint(int fps)
+        {
+                var player = new Player(fps);
+                player.Hold(1, Keys.A);
+                player.Hold(1);
+                player.Hold(9, Keys.A);
+                Assert.True(player.Motion.IsTurning);
+                player.Hold(12);
+                Assert.Equal(Vector2.Zero, player.Motion.Velocity);
+                Assert.False(player.Motion.IsSprinting);
+                player.Hold(15, Keys.A);
+                Assert.Equal(-PlayerLocomotion.WalkSpeed, player.Motion.Velocity.X);
+        }
+
+        private static void VerifySprintPreservesCommand(int fps)
+        {
+                var player = new Player(fps);
+                player.Settings.BindKey(BindableAction.Attack, Keys.J);
+                player.Hold(1, Keys.D);
+                player.Hold(1);
+                player.Hold(1, Keys.D);
+                Assert.True(player.Motion.IsSprinting);
+                player.Hold(1, Keys.A);
+                Assert.True(player.Motion.IsBackpedaling);
+                Assert.False(player.Motion.IsSprinting);
+                player.Hold(1, Keys.J);
+                Assert.Equal(0L, player.Input.ConsumedSequenceId);
+                Assert.True(player.Input.MatchesSequence(
+                        [RelativeInputDirection.Forward, RelativeInputDirection.Forward, RelativeInputDirection.Back],
+                        0.4f,
+                        EntityActionIntent.Attack
+                ).Matched);
         }
 
         private static void UpdateInput(MouseState mouse, params Keys[] keys) => InputSystem.Update(true, Viewport, new KeyboardState(keys), mouse);
