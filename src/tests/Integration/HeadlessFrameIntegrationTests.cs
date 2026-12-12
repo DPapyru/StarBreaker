@@ -685,11 +685,14 @@ public sealed class HeadlessFrameIntegrationTests : IDisposable
                 var map = new TileMap(40, 24, StarBreakerGame.DemoTileSize, StarBreakerGame.DemoElevationStep);
                 StarBreakerGame.PopulateDemoTileMap(map);
                 StarBreakerGame.RegisterPlayer(map, new GameSettings());
-                Entity player = EntitySystem.Spawn(StarBreakerGame.PlayerTypeId, new Vector2(8.5f, 14.5f) * map.TileSize);
+                Vector2 spawn = new Vector2(8.5f, 14.5f) * map.TileSize;
+                VerifyInitialRetreat(spawn, dt, ref tickId);
+                Entity player = EntitySystem.Spawn(StarBreakerGame.PlayerTypeId, spawn);
                 var motion = player.GetComponent<PlayerLocomotion>();
                 var physics = player.GetComponent<PlayerPhysics>();
                 StepTick(ref tickId, dt, CreateMouse());
                 var pose = player.GetComponent<PlayerPose>();
+                Assert.Equal(MathHelper.PiOver2, motion.FacingAngle);
                 Assert.Equal(15, pose.Bones.Length);
                 foreach (PlayerBone bone in pose.Bones)
                 {
@@ -697,6 +700,14 @@ public sealed class HeadlessFrameIntegrationTests : IDisposable
                         Assert.Equal(PlayerRenderer.FacingColor(MathHelper.PiOver2), PlayerRenderer.FacingColor(bone.FacingRadians));
                         Assert.True(PlayerRenderer.Project(Vector2.Zero, bone.Start, bone.End).Length > 0f);
                 }
+                StepTick(ref tickId, dt, CreateMouse(), Keys.Space);
+                Assert.False(physics.IsGrounded);
+                Assert.Equal(MathHelper.PiOver2, pose.Bones[(int)PlayerPart.UpperBody].FacingRadians);
+                StepRepeated(ref tickId, fps * 6 / 10 - 1, dt, CreateMouse());
+                Assert.True(physics.IsGrounded);
+                Assert.Equal(spawn, player.Position);
+                Assert.Equal(MathHelper.PiOver2, motion.FacingAngle);
+                Assert.Equal(motion.FacingAngle, pose.Bones[(int)PlayerPart.UpperBody].FacingRadians);
                 StepRepeated(ref tickId, fps / 10, dt, CreateMouse(), Keys.D);
                 Assert.Equal(PlayerLocomotion.WalkSpeed, motion.Velocity.X);
                 Assert.Equal(motion.FacingAngle, pose.Bones[(int)PlayerPart.UpperBody].FacingRadians);
@@ -732,6 +743,28 @@ public sealed class HeadlessFrameIntegrationTests : IDisposable
                 Assert.Equal(0f, support, 4);
                 StepRepeated(ref tickId, fps / 2, dt, CreateMouse(), Keys.A);
                 Assert.Equal(MathF.PI, pose.Bones[(int)PlayerPart.UpperBody].FacingRadians);
+                StepRepeated(ref tickId, fps / 2, dt, CreateMouse());
+                Assert.Equal(MathF.PI, motion.FacingAngle);
+                Assert.Equal(motion.FacingAngle, pose.Bones[(int)PlayerPart.UpperBody].FacingRadians);
+                StepTick(ref tickId, dt, CreateMouse(), Keys.D);
+                Assert.True(motion.IsBackpedaling);
+                Assert.Equal(MathF.PI, motion.FacingAngle);
+                Assert.Equal(motion.FacingAngle, pose.Bones[(int)PlayerPart.UpperBody].FacingRadians);
+        }
+
+        private static void VerifyInitialRetreat(Vector2 spawn, float dt, ref long tickId)
+        {
+                Entity player = EntitySystem.Spawn(StarBreakerGame.PlayerTypeId, spawn);
+                var motion = player.GetComponent<PlayerLocomotion>();
+                var pose = player.GetComponent<PlayerPose>();
+                Assert.Equal(MathHelper.PiOver2, motion.FacingAngle);
+                Assert.Equal(motion.FacingAngle, pose.Bones[(int)PlayerPart.UpperBody].FacingRadians);
+                StepTick(ref tickId, dt, CreateMouse(), Keys.W);
+                Assert.True(player.Position.Y < spawn.Y);
+                Assert.True(motion.IsBackpedaling);
+                Assert.Equal(MathHelper.PiOver2, motion.FacingAngle);
+                Assert.Equal(motion.FacingAngle, pose.Bones[(int)PlayerPart.UpperBody].FacingRadians);
+                EntitySystem.Despawn(player);
         }
 
         private static void VerifyProjection()

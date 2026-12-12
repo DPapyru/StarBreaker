@@ -293,8 +293,7 @@ public sealed class StarBreakerGame : Game
                 motion.SampleAndUpdate(settings, input, dt);
                 Vector2 delta = physics.Update(motion.Velocity, input.IsPressed(EntityActionIntent.Jump), dt);
                 var pose = entity.GetComponent<PlayerPose>();
-                float facing = motion.Velocity == Vector2.Zero && physics.IsGrounded ? MathHelper.PiOver2 : motion.FacingAngle;
-                pose.Update(delta, facing, motion.IsSprinting, physics.IsGrounded, dt);
+                pose.Update(delta, motion.FacingAngle, motion.IsSprinting, physics.IsGrounded, dt);
         }
 
         public void UpdateCamera(Vector2 targetPos)
