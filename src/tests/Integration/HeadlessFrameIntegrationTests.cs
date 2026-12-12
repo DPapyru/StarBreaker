@@ -8,6 +8,7 @@ using StarBreaker.Assets;
 using StarBreaker.Combat;
 using StarBreaker.Entities;
 using StarBreaker.Entities.Components;
+using StarBreaker.Players;
 using StarBreaker.Input;
 using StarBreaker.States;
 using StarBreaker.Tiles;
@@ -625,14 +626,16 @@ public sealed class HeadlessFrameIntegrationTests : IDisposable
         /// <summary>
         /// 验证面朝右与转向左两种朝向下双击前进→后退+攻击的完整链路匹配与消费。
         /// </summary>
-        [Fact]
-        public void FullChain_DoubleTapForwardThenBackWithAttack_SupportsFacingRightAndLeft()
+        [Theory]
+        [InlineData(30)]
+        [InlineData(60)]
+        public void FullChain_DoubleTapForwardThenBackWithAttack_DrivesPlayerAndPreservesCommands(int fps)
         {
                 var settings = new GameSettings();
                 var lockFacing = false;
                 EntityInputComponent input = SpawnBridgePlayer(settings, () => lockFacing);
                 long tickId = 0;
-                const float dt = 1f / 60f;
+                float dt = 1f / fps;
 
                 StepTick(ref tickId, dt, CreateMouse());
                 Assert.Equal(1, input.FacingX);
@@ -670,6 +673,146 @@ public sealed class HeadlessFrameIntegrationTests : IDisposable
                 input.Consume(leftMatch);
                 Assert.False(input.MatchesSequence(DoubleForwardBackCommand, 0.5f, EntityActionIntent.Attack).Matched);
                 Assert.False(input.HasBufferedPress(EntityActionIntent.Attack));
+
+                EntitySystem.DespawnAll();
+                VerifyPlayerMovement(fps, ref tickId);
+                VerifyProjection();
+                VerifyFacingColors();
+        }
+
+        private static void VerifyPlayerMovement(int fps, ref long tickId)
+        {
+                float dt = 1f / fps;
+                var map = new TileMap(40, 24, StarBreakerGame.DemoTileSize, StarBreakerGame.DemoElevationStep);
+                StarBreakerGame.PopulateDemoTileMap(map);
+                StarBreakerGame.RegisterPlayer(map, new GameSettings());
+                Vector2 spawn = new Vector2(8.5f, 14.5f) * map.TileSize;
+                VerifyInitialRetreat(spawn, dt, ref tickId);
+                Entity player = EntitySystem.Spawn(StarBreakerGame.PlayerTypeId, spawn);
+                var motion = player.GetComponent<PlayerLocomotion>();
+                var physics = player.GetComponent<PlayerPhysics>();
+                StepTick(ref tickId, dt, CreateMouse());
+                var pose = player.GetComponent<PlayerPose>();
+                Assert.Equal(MathHelper.PiOver2, motion.FacingAngle);
+                Assert.Equal(16, pose.Bones.Length);
+                var standingColors = new HashSet<Color>();
+                foreach (PlayerBone bone in pose.Bones)
+                {
+                        Assert.Equal(MathHelper.PiOver2, bone.FacingRadians);
+                        Assert.True(standingColors.Add(PlayerRenderer.FacingColor(bone.Part, bone.FacingRadians)));
+                        Assert.True(PlayerRenderer.Project(Vector2.Zero, bone.Start, bone.End).Length > 0f);
+                }
+                StepTick(ref tickId, dt, CreateMouse(), Keys.Space);
+                Assert.False(physics.IsGrounded);
+                Assert.Equal(MathHelper.PiOver2, pose.Bones[(int)PlayerPart.UpperBody].FacingRadians);
+                StepRepeated(ref tickId, fps * 6 / 10 - 1, dt, CreateMouse());
+                Assert.True(physics.IsGrounded);
+                Assert.Equal(spawn, player.Position);
+                Assert.Equal(MathHelper.PiOver2, motion.FacingAngle);
+                Assert.Equal(motion.FacingAngle, pose.Bones[(int)PlayerPart.UpperBody].FacingRadians);
+                StepRepeated(ref tickId, fps / 10, dt, CreateMouse(), Keys.D);
+                Assert.Equal(PlayerLocomotion.WalkSpeed, motion.Velocity.X);
+                Assert.Equal(motion.FacingAngle, pose.Bones[(int)PlayerPart.UpperBody].FacingRadians);
+                Assert.NotEqual(
+                        PlayerRenderer.FacingColor(PlayerPart.LeftHand, pose.Bones[(int)PlayerPart.LeftHand].FacingRadians),
+                        PlayerRenderer.FacingColor(PlayerPart.LeftHand, motion.FacingAngle)
+                );
+                StepRepeated(ref tickId, fps / 30, dt, CreateMouse());
+                StepRepeated(ref tickId, fps / 10, dt, CreateMouse(), Keys.D);
+                Assert.True(motion.IsSprinting);
+                StepTick(ref tickId, dt, CreateMouse(left: ButtonState.Pressed), Keys.A);
+                Assert.True(motion.IsBackpedaling);
+                var input = player.GetComponent<EntityInputComponent>();
+                Assert.True(input.MatchesSequence(DoubleForwardBackCommand, 0.5f, EntityActionIntent.Attack).Matched);
+                StepRepeated(ref tickId, fps / 2, dt, CreateMouse());
+                StepRepeated(ref tickId, fps, dt, CreateMouse(), Keys.D);
+                Assert.Equal(188f, player.Position.X);
+                Assert.Equal(0f, physics.FootZ);
+                Assert.Equal(0f, pose.Bones[(int)PlayerPart.LeftFoot].Start.Z, 4);
+                Assert.Equal(0f, pose.Bones[(int)PlayerPart.RightFoot].Start.Z, 4);
+                StepRepeated(ref tickId, fps * 3 / 10, dt, CreateMouse(), Keys.D, Keys.Space);
+                Assert.False(physics.IsGrounded);
+                Assert.Equal(1.5f, physics.FootZ);
+                Assert.True(pose.Bones[(int)PlayerPart.LeftFoot].Start.Z > 0f);
+                Assert.True(pose.Bones[(int)PlayerPart.RightFoot].Start.Z > 0f);
+                StepRepeated(ref tickId, fps * 3 / 10, dt, CreateMouse(), Keys.D, Keys.Space);
+                Assert.True(physics.IsGrounded);
+                Assert.Equal(1f, physics.FootZ);
+                Assert.Equal(1, map.GetElevation((int)player.Position.X / map.TileSize, 14));
+                Vector2 foot = PlayerRenderer.ProjectFoot(player.Position, physics.FootZ, map.ElevationStep, new Vector2(5f, 7f));
+                Assert.Equal(new Vector2(player.Position.X - 5f, 213f), foot);
+                float support = MathF.Min(pose.Bones[(int)PlayerPart.LeftFoot].Start.Z, pose.Bones[(int)PlayerPart.RightFoot].Start.Z);
+                Assert.Equal(0f, support, 4);
+                StepRepeated(ref tickId, fps / 2, dt, CreateMouse(), Keys.A);
+                Assert.Equal(MathF.PI, pose.Bones[(int)PlayerPart.UpperBody].FacingRadians);
+                StepRepeated(ref tickId, fps / 2, dt, CreateMouse());
+                Assert.Equal(MathF.PI, motion.FacingAngle);
+                Assert.Equal(motion.FacingAngle, pose.Bones[(int)PlayerPart.UpperBody].FacingRadians);
+                StepTick(ref tickId, dt, CreateMouse(), Keys.D);
+                Assert.True(motion.IsBackpedaling);
+                Assert.Equal(MathF.PI, motion.FacingAngle);
+                Assert.Equal(motion.FacingAngle, pose.Bones[(int)PlayerPart.UpperBody].FacingRadians);
+        }
+
+        private static void VerifyInitialRetreat(Vector2 spawn, float dt, ref long tickId)
+        {
+                Entity player = EntitySystem.Spawn(StarBreakerGame.PlayerTypeId, spawn);
+                var motion = player.GetComponent<PlayerLocomotion>();
+                var pose = player.GetComponent<PlayerPose>();
+                Assert.Equal(MathHelper.PiOver2, motion.FacingAngle);
+                Assert.Equal(motion.FacingAngle, pose.Bones[(int)PlayerPart.UpperBody].FacingRadians);
+                StepTick(ref tickId, dt, CreateMouse(), Keys.W);
+                Assert.True(player.Position.Y < spawn.Y);
+                Assert.True(motion.IsBackpedaling);
+                Assert.Equal(MathHelper.PiOver2, motion.FacingAngle);
+                Assert.Equal(motion.FacingAngle, pose.Bones[(int)PlayerPart.UpperBody].FacingRadians);
+                EntitySystem.Despawn(player);
+        }
+
+        private static void VerifyProjection()
+        {
+                var foot = new Vector2(80f, 40f);
+                var end = new Vector3(3f, 4f, 4f);
+                var projection = PlayerRenderer.Project(foot, Vector3.Zero, end);
+                Assert.Equal(new Vector2(81.5f, 40f), projection.Center);
+                Assert.Equal(3f, projection.Length);
+                Assert.Equal(0f, projection.Rotation);
+                Assert.Equal(MathF.Sqrt(41f), end.Length());
+                Assert.Equal(-MathHelper.PiOver2, PlayerRenderer.Project(foot, Vector3.Zero, Vector3.UnitZ).Rotation);
+        }
+
+        private static void VerifyFacingColors()
+        {
+                ReadOnlySpan<float> degrees = [0f, 30f, 45f, 90f, 135f, 150f, 180f];
+                var colors = new HashSet<Color>();
+                foreach (PlayerPart part in Enum.GetValues<PlayerPart>())
+                {
+                        var hues = new List<Vector3>();
+                        int previousValue = 256;
+                        for (int i = 0; i < degrees.Length; ++i)
+                        {
+                                float angle = MathHelper.ToRadians(degrees[i]);
+                                Color color = PlayerRenderer.FacingColor(part, angle);
+                                Assert.True(colors.Add(color));
+                                Assert.Equal(color, PlayerRenderer.FacingColor(part, -angle));
+                                int value = Math.Max(color.R, Math.Max(color.G, color.B));
+                                Assert.True(value < previousValue);
+                                Vector3 hue = color.ToVector3() * (255f / value);
+                                foreach (Vector3 previousHue in hues)
+                                {
+                                        Assert.True(Vector3.Distance(previousHue, hue) > 0.5f);
+                                }
+                                hues.Add(hue);
+                                previousValue = value;
+                                if (i == 0)
+                                        continue;
+
+                                float middle = MathHelper.ToRadians((degrees[i - 1] + degrees[i]) * 0.5f);
+                                Color previous = PlayerRenderer.FacingColor(part, MathHelper.ToRadians(degrees[i - 1]));
+                                Assert.Equal(previous, PlayerRenderer.FacingColor(part, middle - 0.001f));
+                                Assert.Equal(color, PlayerRenderer.FacingColor(part, middle + 0.001f));
+                        }
+                }
         }
 
         /// <summary>
