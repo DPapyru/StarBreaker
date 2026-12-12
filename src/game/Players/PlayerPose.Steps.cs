@@ -34,13 +34,7 @@ public sealed partial class PlayerPose
                 float distance = displacement.Length();
                 if (distance == 0f)
                 {
-                        if (_phase > 0f)
-                        {
-                                ref Vector3 foot = ref (_leftSwing ? ref _left : ref _right);
-                                foot.Z = MathF.Max(0f, foot.Z - 60f * dt);
-                                if (foot.Z == 0f)
-                                        FinishStep();
-                        }
+                        SettleFoot(dt);
                         return;
                 }
 
@@ -52,6 +46,17 @@ public sealed partial class PlayerPose
                         AdvanceFoot(direction, lateral, stride, travel);
                         distance -= travel;
                 }
+        }
+
+        private void SettleFoot(float dt)
+        {
+                if (_phase == 0f)
+                        return;
+
+                ref Vector3 foot = ref (_leftSwing ? ref _left : ref _right);
+                foot.Z = MathF.Max(0f, foot.Z - 60f * dt);
+                if (foot.Z == 0f)
+                        FinishStep();
         }
 
         private void AdvanceFoot(Vector3 direction, Vector3 lateral, float stride, float travel)
