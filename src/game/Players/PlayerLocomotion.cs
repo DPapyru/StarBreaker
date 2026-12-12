@@ -17,7 +17,7 @@ public sealed class PlayerLocomotion
         public const float TurnRadiansPerSecond = 5f * MathF.PI;
 
         public Vector2 Velocity { get; private set; }
-        public float FacingAngle { get; private set; }
+        public float FacingAngle { get; private set; } = MathHelper.PiOver2;
         public int FacingX { get; private set; } = 1;
         public bool IsSprinting { get; private set; }
         public bool IsBackpedaling { get; private set; }

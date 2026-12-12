@@ -349,6 +349,7 @@ public sealed class PlayerInputBridgeTests : IDisposable
                 PlayerInputBridge.SampleInto(settings, input, 1f / 60f);
                 Assert.Equal(1, input.FacingX);
 
+                VerifyInitialFacing(fps);
                 VerifyMovementBindings(fps, Keys.D);
                 VerifyMovementBindings(fps, Keys.Right);
                 VerifyBackwardTurn(fps, Keys.A);
@@ -371,6 +372,32 @@ public sealed class PlayerInputBridgeTests : IDisposable
                                 Motion.SampleAndUpdate(Settings, Input, 1f / fps);
                         }
                 }
+        }
+
+        private static void VerifyInitialFacing(int fps)
+        {
+                var player = new Player(fps);
+                Assert.Equal(MathHelper.PiOver2, player.Motion.FacingAngle);
+                player.Hold(1, Keys.W);
+                Assert.True(player.Motion.IsBackpedaling);
+                Assert.False(player.Motion.IsTurning);
+                Assert.Equal(-Vector2.UnitY * PlayerLocomotion.WalkSpeed, player.Motion.Velocity);
+                Assert.Equal(MathHelper.PiOver2, player.Motion.FacingAngle);
+
+                var jumper = new Player(fps);
+                jumper.Hold(1, Keys.Space);
+                Assert.True(jumper.Input.IsHeld(EntityActionIntent.Jump));
+                Assert.Equal(Vector2.Zero, jumper.Motion.Velocity);
+                Assert.Equal(MathHelper.PiOver2, jumper.Motion.FacingAngle);
+        }
+
+        private static Player CreateRightFacingPlayer(int fps)
+        {
+                var player = new Player(fps);
+                player.Hold(3, Keys.D);
+                player.Hold(12);
+                Assert.Equal(0f, player.Motion.FacingAngle);
+                return player;
         }
 
         private static void VerifyMovementBindings(int fps, Keys right)
@@ -403,7 +430,7 @@ public sealed class PlayerInputBridgeTests : IDisposable
 
         private static void VerifyBackwardTurn(int fps, params Keys[] keys)
         {
-                var player = new Player(fps);
+                Player player = CreateRightFacingPlayer(fps);
                 PlayerLocomotion motion = player.Motion;
                 player.Hold(3, keys);
                 Assert.True(motion.IsBackpedaling);
@@ -429,7 +456,7 @@ public sealed class PlayerInputBridgeTests : IDisposable
 
         private static void VerifyReleaseCancelsSprint(int fps)
         {
-                var player = new Player(fps);
+                Player player = CreateRightFacingPlayer(fps);
                 player.Hold(1, Keys.A);
                 player.Hold(1);
                 player.Hold(9, Keys.A);
@@ -443,9 +470,10 @@ public sealed class PlayerInputBridgeTests : IDisposable
 
         private static void VerifySprintPreservesCommand(int fps)
         {
-                var player = new Player(fps);
+                Player player = CreateRightFacingPlayer(fps);
                 player.Settings.BindKey(BindableAction.Attack, Keys.J);
                 player.Hold(1, Keys.D);
+                Assert.False(player.Motion.IsSprinting);
                 player.Hold(1);
                 player.Hold(1, Keys.D);
                 Assert.True(player.Motion.IsSprinting);
