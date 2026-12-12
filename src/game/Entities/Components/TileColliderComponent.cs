@@ -61,11 +61,9 @@ public sealed class TileColliderComponent
                 float targetX = oldX + deltaX;
                 float top = entity.Position.Y + Offset.Y;
                 float sweepMinX = MathF.Min(oldX, targetX) + Offset.X;
-                float sweepMaxX = MathF.Max(oldX, targetX) + Offset.X + Size.X - EdgeEpsilon;
-                int minTy = TileMap.FloorDiv((int)MathF.Floor(top), map.TileSize);
-                int maxTy = TileMap.FloorDiv((int)MathF.Floor(top + Size.Y - EdgeEpsilon), map.TileSize);
-                int minTx = TileMap.FloorDiv((int)MathF.Floor(sweepMinX), map.TileSize);
-                int maxTx = TileMap.FloorDiv((int)MathF.Floor(sweepMaxX), map.TileSize);
+                float sweepMaxX = MathF.Max(oldX, targetX) + Offset.X + Size.X;
+                (int minTy, int maxTy) = TileRange(top, top + Size.Y, map.TileSize);
+                (int minTx, int maxTx) = TileRange(sweepMinX, sweepMaxX, map.TileSize);
 
                 bool hit = false;
                 float resolvedX = targetX;
@@ -94,11 +92,9 @@ public sealed class TileColliderComponent
                 float targetY = oldY + deltaY;
                 float left = entity.Position.X + Offset.X;
                 float sweepMinY = MathF.Min(oldY, targetY) + Offset.Y;
-                float sweepMaxY = MathF.Max(oldY, targetY) + Offset.Y + Size.Y - EdgeEpsilon;
-                int minTx = TileMap.FloorDiv((int)MathF.Floor(left), map.TileSize);
-                int maxTx = TileMap.FloorDiv((int)MathF.Floor(left + Size.X - EdgeEpsilon), map.TileSize);
-                int minTy = TileMap.FloorDiv((int)MathF.Floor(sweepMinY), map.TileSize);
-                int maxTy = TileMap.FloorDiv((int)MathF.Floor(sweepMaxY), map.TileSize);
+                float sweepMaxY = MathF.Max(oldY, targetY) + Offset.Y + Size.Y;
+                (int minTx, int maxTx) = TileRange(left, left + Size.X, map.TileSize);
+                (int minTy, int maxTy) = TileRange(sweepMinY, sweepMaxY, map.TileSize);
 
                 bool hit = false;
                 float resolvedY = targetY;
@@ -155,6 +151,27 @@ public sealed class TileColliderComponent
                         return true;
 
                 return CustomTileBlocked?.Invoke(tile, CurrentElevation) == true;
+        }
+
+        public static (int First, int Last) TileRange(float start, float end, int tileSize)
+        {
+                float inside = MathF.Min(end - EdgeEpsilon, MathF.BitDecrement(end));
+                return (TileMap.FloorDiv((int)MathF.Floor(start), tileSize), TileMap.FloorDiv((int)MathF.Floor(inside), tileSize));
+        }
+
+        public int GetSupportElevation(Entity entity, TileMap map)
+        {
+                Vector2 start = entity.Position + Offset;
+                (int minX, int maxX) = TileRange(start.X, start.X + Size.X, map.TileSize);
+                (int minY, int maxY) = TileRange(start.Y, start.Y + Size.Y, map.TileSize);
+                int elevation = short.MinValue;
+                for (int y = minY; y <= maxY; ++y)
+                {
+                        for (int x = minX; x <= maxX; ++x)
+                                elevation = Math.Max(elevation, map.GetElevation(x, y));
+                }
+
+                return elevation;
         }
 
         public void UpdateElevation(Entity entity, TileMap map)
