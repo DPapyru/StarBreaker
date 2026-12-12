@@ -168,7 +168,9 @@ public sealed class TileColliderComponent
                 for (int y = minY; y <= maxY; ++y)
                 {
                         for (int x = minX; x <= maxX; ++x)
+                        {
                                 elevation = Math.Max(elevation, map.GetElevation(x, y));
+                        }
                 }
 
                 return elevation;

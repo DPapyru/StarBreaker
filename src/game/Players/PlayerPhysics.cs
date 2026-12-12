@@ -45,7 +45,9 @@ public sealed class PlayerPhysics
                 int steps = (int)MathF.Ceiling(deltaSeconds * 60f);
                 float dt = deltaSeconds / steps;
                 for (int i = 0; i < steps; ++i)
+                {
                         Move(velocity * dt, dt);
+                }
 
                 return _entity.Position - start;
         }

@@ -55,7 +55,9 @@ public sealed class PlayerPhysicsTests
         {
                 var map = new TileMap(8, 1);
                 for (int x = 0; x < map.Width; ++x)
+                {
                         map.SetTile(x, 0, 1, (short)(x < 2 ? floor : floor + rise));
+                }
 
                 var entity = new Entity { Position = new Vector2(28f, 8f) };
                 var physics = new PlayerPhysics(entity, map);
@@ -101,14 +103,18 @@ public sealed class PlayerPhysicsTests
                 Assert.Equal(4f, physics.FootZ);
 
                 for (int i = 1; i < fps / 15; ++i)
+                {
                         physics.Update(velocity, false, dt);
+                }
 
                 Assert.Equal(20f, entity.Position.Y);
                 Assert.False(physics.IsGrounded);
                 Assert.InRange(physics.FootZ, 3f, 3.9999f);
                 Assert.True(physics.VerticalVelocity < 0f);
                 for (int i = 0; i < fps; ++i)
+                {
                         physics.Update(Vector2.Zero, false, dt);
+                }
 
                 Assert.True(physics.IsGrounded);
                 Assert.Equal(1f, physics.FootZ);
