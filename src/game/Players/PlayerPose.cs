@@ -7,7 +7,7 @@ namespace StarBreaker.Players;
 
 public enum PlayerPart
 {
-        Head, UpperBody, LowerBody,
+        Head, Neck, UpperBody, LowerBody,
         LeftUpperArm, LeftForearm, LeftHand, LeftThigh, LeftShin, LeftFoot,
         RightUpperArm, RightForearm, RightHand, RightThigh, RightShin, RightFoot
 }
@@ -16,6 +16,12 @@ public readonly record struct PlayerBone(PlayerPart Part, Vector3 Start, Vector3
 
 public sealed partial class PlayerPose
 {
+        private const float HipHeight = 28f;
+        private const float LowerBodyHeight = 7f;
+        private const float UpperBodyHeight = 10f;
+        private const float NeckHeight = 3f;
+        private const float HeadHeight = 9f;
+        public const float StandingHeight = HipHeight + LowerBodyHeight + UpperBodyHeight + NeckHeight + HeadHeight;
         private const float LegSegment = 16f;
         private readonly PlayerBone[] _bones = new PlayerBone[(int)PlayerPart.RightFoot + 1];
         public ReadOnlySpan<PlayerBone> Bones => _bones;
@@ -29,13 +35,15 @@ public sealed partial class PlayerPose
                 UpdateFeet(displacement, forward, lateral, sprinting, grounded, dt);
 
                 Vector3 offset = lateral * HipOffset;
-                float height = MathF.Min(28f, MathF.Min(HipLimit(_left - offset), HipLimit(_right + offset)));
+                float height = MathF.Min(HipHeight, MathF.Min(HipLimit(_left - offset), HipLimit(_right + offset)));
                 Vector3 pelvis = Vector3.UnitZ * height;
-                Vector3 waist = pelvis + Vector3.UnitZ * 7f;
-                Vector3 chest = waist + Vector3.UnitZ * 10f;
+                Vector3 waist = pelvis + Vector3.UnitZ * LowerBodyHeight;
+                Vector3 chest = waist + Vector3.UnitZ * UpperBodyHeight;
+                Vector3 chin = chest + Vector3.UnitZ * NeckHeight;
                 Set(PlayerPart.LowerBody, pelvis, waist, facingRadians);
                 Set(PlayerPart.UpperBody, waist, chest, facingRadians);
-                Set(PlayerPart.Head, chest, chest + Vector3.UnitZ * 9f, facingRadians);
+                Set(PlayerPart.Neck, chest, chin, facingRadians);
+                Set(PlayerPart.Head, chin, chin + Vector3.UnitZ * HeadHeight, facingRadians);
 
                 float swing = (_right.Z - _left.Z) / 6f;
                 SetArm(PlayerPart.LeftUpperArm, chest, lateral, forward, swing, facingRadians);

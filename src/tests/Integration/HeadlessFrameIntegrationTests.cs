@@ -693,7 +693,7 @@ public sealed class HeadlessFrameIntegrationTests : IDisposable
                 StepTick(ref tickId, dt, CreateMouse());
                 var pose = player.GetComponent<PlayerPose>();
                 Assert.Equal(MathHelper.PiOver2, motion.FacingAngle);
-                Assert.Equal(15, pose.Bones.Length);
+                Assert.Equal(16, pose.Bones.Length);
                 foreach (PlayerBone bone in pose.Bones)
                 {
                         Assert.Equal(MathHelper.PiOver2, bone.FacingRadians);

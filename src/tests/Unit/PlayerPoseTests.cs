@@ -13,13 +13,30 @@ public sealed class PlayerPoseTests
         private const float Front = MathHelper.PiOver2;
         private const float Dt = 1f / 60f;
 
+        private static void VerifyStandingHeight(PlayerPose pose, int viewportHeight)
+        {
+                PlayerBone neck = pose.Bones[(int)PlayerPart.Neck];
+                PlayerBone head = pose.Bones[(int)PlayerPart.Head];
+                Assert.Equal(pose.Bones[(int)PlayerPart.UpperBody].End, neck.Start);
+                Assert.True(neck.End.Z > neck.Start.Z);
+                Assert.Equal(neck.End, head.Start);
+
+                var foot = new Vector2(120f, 360f);
+                float scale = PlayerRenderer.StandingScale(viewportHeight);
+                var projected = PlayerRenderer.Project(foot, head.Start, head.End, scale);
+                Assert.Equal(foot.X, projected.Center.X);
+                Assert.Equal(foot.Y - viewportHeight / 4f, projected.Center.Y - projected.Length / 2f, 3);
+        }
+
         /// <summary>Standing hands follow a quarter turn of the chest.</summary>
         [Fact]
         public void Turn_RotatesBothHandsAroundChest()
         {
                 var pose = new PlayerPose();
+                VerifyStandingHeight(pose, 720);
+                VerifyStandingHeight(pose, 1080);
                 PlayerBone[] standing = pose.Bones.ToArray();
-                Assert.Equal(15, standing.Length);
+                Assert.Equal(16, standing.Length);
                 Assert.All(standing, part => Assert.Equal(Front, part.FacingRadians));
 
                 pose.Update(Vector2.Zero, MathF.PI, false, true, Dt);
