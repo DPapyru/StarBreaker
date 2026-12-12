@@ -689,8 +689,21 @@ public sealed class HeadlessFrameIntegrationTests : IDisposable
                 var motion = player.GetComponent<PlayerLocomotion>();
                 var physics = player.GetComponent<PlayerPhysics>();
                 StepTick(ref tickId, dt, CreateMouse());
+                var pose = player.GetComponent<PlayerPose>();
+                Assert.Equal(15, pose.Bones.Length);
+                foreach (PlayerBone bone in pose.Bones)
+                {
+                        Assert.Equal(MathHelper.PiOver2, bone.FacingRadians);
+                        Assert.Equal(PlayerRenderer.FacingColor(MathHelper.PiOver2), PlayerRenderer.FacingColor(bone.FacingRadians));
+                        Assert.True(PlayerRenderer.Project(Vector2.Zero, bone.Start, bone.End).Length > 0f);
+                }
                 StepRepeated(ref tickId, fps / 10, dt, CreateMouse(), Keys.D);
                 Assert.Equal(PlayerLocomotion.WalkSpeed, motion.Velocity.X);
+                Assert.Equal(motion.FacingAngle, pose.Bones[(int)PlayerPart.UpperBody].FacingRadians);
+                Assert.NotEqual(
+                        PlayerRenderer.FacingColor(pose.Bones[(int)PlayerPart.LeftHand].FacingRadians),
+                        PlayerRenderer.FacingColor(pose.Bones[(int)PlayerPart.UpperBody].FacingRadians)
+                );
                 StepRepeated(ref tickId, fps / 30, dt, CreateMouse());
                 StepRepeated(ref tickId, fps / 10, dt, CreateMouse(), Keys.D);
                 Assert.True(motion.IsSprinting);
@@ -702,15 +715,23 @@ public sealed class HeadlessFrameIntegrationTests : IDisposable
                 StepRepeated(ref tickId, fps, dt, CreateMouse(), Keys.D);
                 Assert.Equal(188f, player.Position.X);
                 Assert.Equal(0f, physics.FootZ);
+                Assert.Equal(0f, pose.Bones[(int)PlayerPart.LeftFoot].Start.Z, 4);
+                Assert.Equal(0f, pose.Bones[(int)PlayerPart.RightFoot].Start.Z, 4);
                 StepRepeated(ref tickId, fps * 3 / 10, dt, CreateMouse(), Keys.D, Keys.Space);
                 Assert.False(physics.IsGrounded);
                 Assert.Equal(1.5f, physics.FootZ);
+                Assert.True(pose.Bones[(int)PlayerPart.LeftFoot].Start.Z > 0f);
+                Assert.True(pose.Bones[(int)PlayerPart.RightFoot].Start.Z > 0f);
                 StepRepeated(ref tickId, fps * 3 / 10, dt, CreateMouse(), Keys.D, Keys.Space);
                 Assert.True(physics.IsGrounded);
                 Assert.Equal(1f, physics.FootZ);
                 Assert.Equal(1, map.GetElevation((int)player.Position.X / map.TileSize, 14));
                 Vector2 foot = PlayerRenderer.ProjectFoot(player.Position, physics.FootZ, map.ElevationStep, new Vector2(5f, 7f));
                 Assert.Equal(new Vector2(player.Position.X - 5f, 213f), foot);
+                float support = MathF.Min(pose.Bones[(int)PlayerPart.LeftFoot].Start.Z, pose.Bones[(int)PlayerPart.RightFoot].Start.Z);
+                Assert.Equal(0f, support, 4);
+                StepRepeated(ref tickId, fps / 2, dt, CreateMouse(), Keys.A);
+                Assert.Equal(MathF.PI, pose.Bones[(int)PlayerPart.UpperBody].FacingRadians);
         }
 
         private static void VerifyProjection()
@@ -722,6 +743,8 @@ public sealed class HeadlessFrameIntegrationTests : IDisposable
                 Assert.Equal(3f, projection.Length);
                 Assert.Equal(0f, projection.Rotation);
                 Assert.Equal(MathF.Sqrt(41f), end.Length());
+                Assert.Equal(-MathHelper.PiOver2, PlayerRenderer.Project(foot, Vector3.Zero, Vector3.UnitZ).Rotation);
+                Assert.Equal(PlayerRenderer.FacingColor(MathHelper.PiOver4), PlayerRenderer.FacingColor(-MathHelper.PiOver4));
                 ReadOnlySpan<float> degrees = [0f, 30f, 45f, 90f, 135f, 150f, 180f];
                 var colors = new HashSet<Color>();
                 for (int i = 0; i < degrees.Length; ++i)

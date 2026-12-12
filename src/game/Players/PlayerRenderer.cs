@@ -2,11 +2,32 @@
 
 using System;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 
 namespace StarBreaker.Players;
 
 public static class PlayerRenderer
 {
+        public static void Draw(SpriteBatch batch, Texture2D pixel, Vector2 foot, ReadOnlySpan<PlayerBone> bones)
+        {
+                foreach (PlayerBone bone in bones)
+                {
+                        var (center, length, rotation) = Project(foot, bone.Start, bone.End);
+                        float width = bone.Part switch
+                        {
+                                PlayerPart.Head => 9f,
+                                PlayerPart.UpperBody => 11f,
+                                PlayerPart.LowerBody => 8f,
+                                PlayerPart.LeftThigh or PlayerPart.RightThigh => 5f,
+                                _ => 4f,
+                        };
+                        batch.Draw(
+                                pixel, center, null, FacingColor(bone.FacingRadians), rotation,
+                                new Vector2(0.5f), new Vector2(MathF.Max(1f, length), width), SpriteEffects.None, 0f
+                        );
+                }
+        }
+
         public static Vector2 ProjectFoot(Vector2 position, float footZ, int elevationStep, Vector2 camera) =>
                 position - camera - new Vector2(0f, footZ * elevationStep);
 
@@ -21,6 +42,7 @@ public static class PlayerRenderer
         public static Color FacingColor(float radians)
         {
                 ReadOnlySpan<float> angles = [0f, MathF.PI / 6f, MathF.PI / 4f, MathF.PI / 2f, 3f * MathF.PI / 4f, 5f * MathF.PI / 6f, MathF.PI];
+                radians = MathF.Abs(MathHelper.WrapAngle(radians));
                 int slot = 0;
                 while (slot + 1 < angles.Length && radians > (angles[slot] + angles[slot + 1]) * 0.5f)
                 {

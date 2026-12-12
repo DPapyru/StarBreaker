@@ -224,6 +224,7 @@ public sealed class StarBreakerGame : Game
                                 entity.AddComponent(new EntityInputComponent());
                                 entity.AddComponent(new PlayerLocomotion());
                                 entity.AddComponent(new PlayerPhysics(entity, map));
+                                entity.AddComponent(new PlayerPose());
                         },
                         onUpdate: (entity, dt) => UpdatePlayer(entity, settings, dt),
                         onDraw: draw
@@ -290,7 +291,10 @@ public sealed class StarBreakerGame : Game
                 var motion = entity.GetComponent<PlayerLocomotion>();
                 var physics = entity.GetComponent<PlayerPhysics>();
                 motion.SampleAndUpdate(settings, input, dt);
-                physics.Update(motion.Velocity, input.IsPressed(EntityActionIntent.Jump), dt);
+                Vector2 delta = physics.Update(motion.Velocity, input.IsPressed(EntityActionIntent.Jump), dt);
+                var pose = entity.GetComponent<PlayerPose>();
+                float facing = motion.Velocity == Vector2.Zero && physics.IsGrounded ? MathHelper.PiOver2 : motion.FacingAngle;
+                pose.Update(delta, facing, motion.IsSprinting, physics.IsGrounded, dt);
         }
 
         public void UpdateCamera(Vector2 targetPos)
@@ -303,8 +307,8 @@ public sealed class StarBreakerGame : Game
                 float desiredX = targetPos.X - GraphicsDevice.Viewport.Width / 2f;
                 float desiredY = targetPos.Y - GraphicsDevice.Viewport.Height / 2f;
                 _cameraPos = new Vector2(
-                        Math.Clamp(desiredX, 0, maxCameraX),
-                        Math.Clamp(desiredY, 0, maxCameraY)
+                        (int)Math.Clamp(desiredX, 0, maxCameraX),
+                        (int)Math.Clamp(desiredY, 0, maxCameraY)
                 );
         }
 
@@ -399,7 +403,7 @@ public sealed class StarBreakerGame : Game
         {
                 var physics = entity.GetComponent<PlayerPhysics>();
                 Vector2 foot = PlayerRenderer.ProjectFoot(entity.Position, physics.FootZ, _tileMap!.ElevationStep, _cameraPos);
-                spriteBatch.Draw(_pixel, new Rectangle((int)foot.X - 12, (int)foot.Y - 24, 24, 24), Color.CornflowerBlue);
+                PlayerRenderer.Draw(spriteBatch, _pixel, foot, entity.GetComponent<PlayerPose>().Bones);
         }
 
         public static UiView CreateDemoUi(Texture2D pixel, Action<string>? onTextChanged = null)
