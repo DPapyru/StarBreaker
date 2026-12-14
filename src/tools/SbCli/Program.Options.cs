@@ -104,6 +104,7 @@ public static partial class Program
                         }
 
                         parsed.Limit = limit;
+                        parsed.HasExplicitLimit = true;
                         return;
                 }
 
@@ -292,7 +293,7 @@ public static partial class Program
 
         public static bool IsHelpArg(string arg) => arg is "-h" or "--help" or "help";
 
-        public static bool IsQueryCommand(string command) => command is "def" or "refs" or "instances" or "members" or "diag" or "batch";
+        public static bool IsQueryCommand(string command) => command is "def" or "refs" or "instances" or "members" or "show" or "diag" or "batch";
 
         public static int WriteCommandError(TextWriter stderr, string message)
         {
