@@ -16,16 +16,16 @@ public sealed class PlayerLocomotion
         public const float TurnDelaySeconds = 0.2f;
         public const float TurnRadiansPerSecond = 5f * MathF.PI;
 
-        public Vector2 Velocity { get; set; }
-        public float FacingAngle { get; set; } = MathHelper.PiOver2;
-        public int FacingX { get; set; } = 1;
-        public bool IsSprinting { get; set; }
-        public bool IsBackpedaling { get; set; }
-        public bool IsTurning { get; set; }
+        public Vector2 Velocity { get; private set; }
+        public float FacingAngle { get; private set; } = MathHelper.PiOver2;
+        public int FacingX { get; private set; } = 1;
+        public bool IsSprinting { get; private set; }
+        public bool IsBackpedaling { get; private set; }
+        public bool IsTurning { get; private set; }
 
-        public InputDirection8 _direction;
-        public bool _sprintRequested;
-        public float _turnDelay;
+        private InputDirection8 _direction;
+        private bool _sprintRequested;
+        private float _turnDelay;
 
         public void SampleAndUpdate(GameSettings settings, EntityInputComponent input, float dt)
         {
@@ -53,7 +53,7 @@ public sealed class PlayerLocomotion
                 input.SetFacingX(FacingX);
         }
 
-        public void BeginDirection(EntityInputComponent input, Vector2 move)
+        private void BeginDirection(EntityInputComponent input, Vector2 move)
         {
                 _direction = input.CurrentWorldDirection;
                 _sprintRequested = input.MatchesDoubleTap(_direction, DoubleTapSeconds, bufferSeconds: 0f).Matched;
@@ -63,7 +63,7 @@ public sealed class PlayerLocomotion
                 _turnDelay = IsBackpedaling ? TurnDelaySeconds : 0f;
         }
 
-        public void TurnTowards(Vector2 move, float dt)
+        private void TurnTowards(Vector2 move, float dt)
         {
                 float wait = MathF.Min(dt, _turnDelay);
                 _turnDelay -= wait;

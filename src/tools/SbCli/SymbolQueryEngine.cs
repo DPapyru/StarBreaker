@@ -2,6 +2,8 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -255,6 +257,86 @@ public sealed partial class SymbolQueryEngine
                 string key = $"{label}|{relPath}|{line}";
                 if (seen.Add(key))
                         hits.Add(new QueryHit("MEM", label, relPath, line, column, string.Empty));
+        }
+
+        public List<DiagnosticHit> QueryDiagnostics(IReadOnlyList<string> fileFilters, QueryScope scope)
+        {
+                ArgumentNullException.ThrowIfNull(fileFilters);
+                HashSet<string> normalizedFilters = NormalizeFileFilters(fileFilters);
+                var results = new List<DiagnosticHit>();
+                var seen = new HashSet<string>(StringComparer.Ordinal);
+
+                foreach (LoadedProject project in Host.GetTargetProjects(scope))
+                {
+                        CollectProjectDiagnostics(project, normalizedFilters, results, seen);
+                }
+
+                return results
+                        .OrderBy(d => d.Severity == DiagnosticSeverity.Error ? 0 : 1)
+                        .ThenBy(d => d.FilePath, StringComparer.Ordinal)
+                        .ThenBy(d => d.Line)
+                        .ThenBy(d => d.Column)
+                        .ThenBy(d => d.Id, StringComparer.Ordinal)
+                        .ToList();
+        }
+
+        public void CollectProjectDiagnostics(
+                LoadedProject project,
+                HashSet<string> normalizedFilters,
+                List<DiagnosticHit> results,
+                HashSet<string> seen
+        )
+        {
+                foreach (Diagnostic diagnostic in project.Compilation.GetDiagnostics())
+                {
+                        if (!IsReportableDiagnostic(diagnostic))
+                                continue;
+
+                        (string relPath, int line, int column) = GetDiagnosticLocation(project.Name, diagnostic);
+                        if (normalizedFilters.Count > 0 && !normalizedFilters.Contains(relPath))
+                                continue;
+
+                        string message = CompactFormatter.CollapseWhitespace(diagnostic.GetMessage(CultureInfo.InvariantCulture));
+                        string key = $"{relPath}|{line}|{column}|{diagnostic.Id}|{message}";
+                        if (seen.Add(key))
+                                results.Add(new DiagnosticHit(diagnostic.Severity, diagnostic.Id, message, relPath, line, column));
+                }
+        }
+
+        public (string RelPath, int Line, int Column) GetDiagnosticLocation(string projectName, Diagnostic diagnostic)
+        {
+                if (!diagnostic.Location.IsInSource || diagnostic.Location.SourceTree is null)
+                        return (projectName, 0, 0);
+
+                FileLinePositionSpan span = diagnostic.Location.GetLineSpan();
+                string relPath = Host.ToRepoRelativePath(diagnostic.Location.SourceTree.FilePath);
+                return (relPath, span.StartLinePosition.Line + 1, span.StartLinePosition.Character + 1);
+        }
+
+        public HashSet<string> NormalizeFileFilters(IReadOnlyList<string> fileFilters)
+        {
+                var set = new HashSet<string>(StringComparer.Ordinal);
+                foreach (string filter in fileFilters)
+                {
+                        if (string.IsNullOrWhiteSpace(filter))
+                                continue;
+
+                        string candidate = Path.IsPathRooted(filter)
+                                ? Host.ToRepoRelativePath(filter)
+                                : ResolveRelativeFilterPath(filter);
+                        set.Add(candidate);
+                }
+
+                return set;
+        }
+
+        public string ResolveRelativeFilterPath(string filter)
+        {
+                string fromCwd = Path.GetFullPath(filter);
+                if (Host.IsWithinRepo(fromCwd))
+                        return Host.ToRepoRelativePath(fromCwd);
+
+                return RoslynWorkspaceHost.TrimLeadingDotSlash(filter.Replace('\\', '/'));
         }
 
         public static List<ISymbol> ResolveSymbols(
@@ -540,6 +622,14 @@ public sealed partial class SymbolQueryEngine
                 }
 
                 return symbol.Locations.Where(l => l.IsInSource);
+        }
+
+        public static bool IsReportableDiagnostic(Diagnostic diagnostic)
+        {
+                if (diagnostic.IsSuppressed)
+                        return false;
+
+                return diagnostic.Severity is DiagnosticSeverity.Error or DiagnosticSeverity.Warning;
         }
 
         public static string FormatRefKind(RefKindFilter kind)

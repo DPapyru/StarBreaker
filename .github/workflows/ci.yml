@@ -53,10 +53,8 @@ jobs:
 
       - name: Verify tool formatting
         run: |
-          dotnet format src/tools/SbLint/SbLint.csproj --no-restore --verify-no-changes
           dotnet format src/tools/SbCli/SbCli.csproj --no-restore --verify-no-changes
           dotnet format .github/tools/StyleCheck/StyleCheck.csproj --no-restore --verify-no-changes
-          dotnet format .github/tools/ComplexityCheck/ComplexityCheck.csproj --no-restore --verify-no-changes
 
       - name: Build solution Release with strict lint
         run: dotnet build StarBreaker.sln -c Release --no-restore

@@ -22,7 +22,6 @@ public sealed class ParsedCommand
         public bool KeepDrafts { get; set; }
         public bool StrictExit { get; set; }
         public bool NoDiag { get; set; }
-        public bool NoLint { get; set; }
         public bool NoDaemon { get; set; }
         public bool Foreground { get; set; }
         public int? IdleSeconds { get; set; }
@@ -255,11 +254,7 @@ public static partial class Program
 
         public static int RunDiag(SymbolQueryEngine engine, ParsedCommand parsed, TextWriter stdout)
         {
-                List<DiagnosticHit> diagnostics = engine.QueryDiagnostics(
-                        parsed.Positionals,
-                        parsed.Scope,
-                        includeLint: !parsed.NoLint
-                );
+                List<DiagnosticHit> diagnostics = engine.QueryDiagnostics(parsed.Positionals, parsed.Scope);
                 string formatted = CompactFormatter.FormatDiagnostics(diagnostics, parsed.Limit);
                 if (formatted.Length > 0)
                         stdout.Write(formatted);
@@ -275,9 +270,9 @@ public static partial class Program
                 stdout.WriteLine("  refs <Symbol> [--kind all|call|type|read|write] [--scope game|tests|all] [--limit 30] [--no-daemon]");
                 stdout.WriteLine("  instances <TypeName> [--scope game|tests|all] [--limit 30] [--no-daemon]");
                 stdout.WriteLine("  members <TypeName> [--kind all|method|field|prop] [--scope game|tests|all] [--limit 30] [--no-daemon]");
-                stdout.WriteLine("  diag [file...] [--scope game|tests|all] [--limit 30] [--no-lint] [--no-daemon]");
+                stdout.WriteLine("  diag [file...] [--scope game|tests|all] [--limit 30] [--no-daemon]");
                 stdout.WriteLine("  batch [--scope game|tests|all] [--no-daemon]");
-                stdout.WriteLine("  apply <draft-file-or-dir...> [--worktree] [--keep-drafts] [--strict-exit] [--no-diag] [--no-lint] [--no-daemon]");
+                stdout.WriteLine("  apply <draft-file-or-dir...> [--worktree] [--keep-drafts] [--strict-exit] [--no-diag] [--no-daemon]");
                 stdout.WriteLine("  daemon <start|stop|status> [--idle-seconds N | --idle-minutes N] [--foreground] [--socket path]");
         }
 }

@@ -7,15 +7,15 @@ namespace StarBreaker.Players;
 
 public sealed partial class PlayerPose
 {
-        public const float HipOffset = 3f;
-        public Vector3 _left = Vector3.UnitX * HipOffset;
-        public Vector3 _right = -Vector3.UnitX * HipOffset;
-        public bool _leftSwing = true;
-        public float _phase;
-        public Vector3 _takeoff;
-        public bool _airborne;
+        private const float HipOffset = 3f;
+        private Vector3 _left = Vector3.UnitX * HipOffset;
+        private Vector3 _right = -Vector3.UnitX * HipOffset;
+        private bool _leftSwing = true;
+        private float _phase;
+        private Vector3 _takeoff;
+        private bool _airborne;
 
-        public void UpdateFeet(Vector2 displacement, Vector3 forward, Vector3 lateral, bool sprinting, bool grounded, float dt)
+        private void UpdateFeet(Vector2 displacement, Vector3 forward, Vector3 lateral, bool sprinting, bool grounded, float dt)
         {
                 if (!grounded || _airborne)
                 {
@@ -48,7 +48,7 @@ public sealed partial class PlayerPose
                 }
         }
 
-        public void SettleFoot(float dt)
+        private void SettleFoot(float dt)
         {
                 if (_phase == 0f)
                         return;
@@ -59,7 +59,7 @@ public sealed partial class PlayerPose
                         FinishStep();
         }
 
-        public void AdvanceFoot(Vector3 direction, Vector3 lateral, float stride, float travel)
+        private void AdvanceFoot(Vector3 direction, Vector3 lateral, float stride, float travel)
         {
                 ref Vector3 swing = ref (_leftSwing ? ref _left : ref _right);
                 ref Vector3 planted = ref (_leftSwing ? ref _right : ref _left);
@@ -84,7 +84,7 @@ public sealed partial class PlayerPose
                 swing.Z = stride * _phase * (1f - _phase);
         }
 
-        public void FinishStep()
+        private void FinishStep()
         {
                 _phase = 0f;
                 _leftSwing = !_leftSwing;

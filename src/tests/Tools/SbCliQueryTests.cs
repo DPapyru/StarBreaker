@@ -30,7 +30,6 @@ public sealed class SbCliQueryTests
                 {
                         public int SlotIndex;
                         public bool Active;
-                        [System.Diagnostics.CodeAnalysis.SuppressMessage("StarBreaker", "SB0007")]
                         private int _secret;
 
                         public int Health { get; set; }
@@ -84,7 +83,9 @@ public sealed class SbCliQueryTests
                         public static bool Despawn(Entity? entity)
                         {
                                 if (entity is null || !entity.Active)
+                                {
                                         return false;
+                                }
 
                                 entity.Active = false;
                                 return true;
@@ -125,7 +126,9 @@ public sealed class SbCliQueryTests
                                 var spawned = EntitySystem.Spawn("hero");
                                 BossEntity boss = new BossEntity();
                                 if (EntitySystem.TrySpawn("minion", out var other))
+                                {
                                         EntitySystem.Despawn(other);
+                                }
 
                                 EntitySystem.Despawn(new EntityHandle(0, 1));
                                 EntitySystem.Update(0.016f);

@@ -17,10 +17,9 @@ else
 fi
 
 if [ "$needs_build" -eq 0 ]; then
-        lint_dir="$script_dir/../SbLint"
-        newer=$(find "$script_dir" "$lint_dir" \
-                \( -path "$script_dir/bin" -o -path "$script_dir/obj" -o -path "$lint_dir/bin" -o -path "$lint_dir/obj" \) -prune \
-                -o \( -name '*.cs' -o -name '*.csproj' \) -newer "$dll" -print 2>/dev/null | head -n 1)
+        newer=$(find "$script_dir" \
+                \( -path "$script_dir/bin" -o -path "$script_dir/obj" \) -prune \
+                -o \( -name '*.cs' -o -name 'SbCli.csproj' \) -newer "$dll" -print 2>/dev/null | head -n 1)
         if [ -n "$newer" ]; then
                 needs_build=1
         fi

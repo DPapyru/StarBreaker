@@ -66,9 +66,6 @@ public static partial class Program
                         case "--no-diag":
                                 parsed.NoDiag = true;
                                 return true;
-                        case "--no-lint":
-                                parsed.NoLint = true;
-                                return true;
                         case "--no-daemon":
                                 parsed.NoDaemon = true;
                                 return true;
