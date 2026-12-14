@@ -177,7 +177,15 @@ public sealed class SbCliV3SemanticEditTests
                         DaemonClient.Stop(socketPath);
                         cts.Cancel();
                         if (serverTask is not null)
-                                await Task.WhenAny(serverTask, Task.Delay(2000));
+                        {
+                                try
+                                {
+                                        await serverTask.WaitAsync(TimeSpan.FromSeconds(2));
+                                }
+                                catch (TimeoutException)
+                                {
+                                }
+                        }
 
                         DeleteDirectoryQuietly(root);
                 }
