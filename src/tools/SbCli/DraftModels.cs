@@ -37,7 +37,8 @@ public sealed record ResolvedTextEdit(
         int End,
         string Replacement,
         DraftOpKind Kind,
-        string Description
+        string Description,
+        bool AllowBoundaryAdjacency = false
 );
 
 public sealed class ParsedDraft

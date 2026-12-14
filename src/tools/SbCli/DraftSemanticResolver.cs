@@ -1,6 +1,5 @@
 #nullable enable
 
-using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -245,12 +244,13 @@ public static partial class DraftSemanticResolver
                         if (hasMembers && NeedsLeadingBlankLine(sourceText, closeLine.LineNumber - 1, indented))
                                 text = "\n" + text;
 
-                        return new ResolvedTextEdit(closeLine.Start, closeLine.Start, text, DraftOpKind.AppendAfter, label);
+                        return new ResolvedTextEdit(closeLine.Start, closeLine.Start, text, DraftOpKind.AppendAfter, label, AllowBoundaryAdjacency: true);
                 }
 
                 TextLine openLine = sourceText.Lines.GetLineFromPosition(openBrace.SpanStart);
                 string insertText = FormatBlockLines(indented);
-                if (hasMembers && NeedsTrailingBlankLine(sourceText, openLine.LineNumber + 1, indented, isSingleLineField: false))
+                bool firstIsField = IsFirstMemberSingleLineField(entry.Node, sourceText);
+                if (hasMembers && NeedsTrailingBlankLine(sourceText, openLine.LineNumber + 1, indented, firstIsField))
                         insertText += "\n";
 
                 return new ResolvedTextEdit(
@@ -258,7 +258,8 @@ public static partial class DraftSemanticResolver
                         openLine.EndIncludingLineBreak,
                         insertText,
                         DraftOpKind.InsertBefore,
-                        label
+                        label,
+                        AllowBoundaryAdjacency: true
                 );
         }
 
@@ -405,6 +406,9 @@ public static partial class DraftSemanticResolver
                 if (point.Start > range.Start && point.Start < range.End)
                         return true;
 
+                if (point.AllowBoundaryAdjacency)
+                        return false;
+
                 if (point.Start == range.Start && point.Kind == DraftOpKind.InsertBefore)
                         return true;
 
@@ -443,58 +447,4 @@ public static partial class DraftSemanticResolver
                 return edit.Kind == DraftOpKind.InsertBefore ? 1 : 2;
         }
 
-        public static string FormatBlockLines(IReadOnlyList<string> lines)
-        {
-                if (lines.Count == 0)
-                        return string.Empty;
-
-                return string.Join('\n', lines) + "\n";
-        }
-
-        public static List<string> ReindentUnindentedLines(IReadOnlyList<string> lines, string targetIndent)
-        {
-                if (lines.Count == 0 || targetIndent.Length == 0)
-                        return new List<string>(lines);
-
-                int minIndent = GetMinimumNonBlankIndent(lines);
-                if (minIndent != 0)
-                        return new List<string>(lines);
-
-                var adjusted = new List<string>(lines.Count);
-                foreach (string line in lines)
-                {
-                        adjusted.Add(string.IsNullOrWhiteSpace(line) ? string.Empty : targetIndent + line);
-                }
-
-                return adjusted;
-        }
-
-        public static int GetMinimumNonBlankIndent(IReadOnlyList<string> lines)
-        {
-                int min = int.MaxValue;
-                foreach (string line in lines)
-                {
-                        if (string.IsNullOrWhiteSpace(line))
-                                continue;
-
-                        int indent = CountLeadingSpaces(line);
-                        if (indent < min)
-                                min = indent;
-                }
-
-                return min == int.MaxValue ? 0 : min;
-        }
-
-        public static string GetLeadingSpaces(string line) => line[..CountLeadingSpaces(line)];
-
-        public static int CountLeadingSpaces(string line)
-        {
-                int i = 0;
-                while (i < line.Length && line[i] == ' ')
-                {
-                        ++i;
-                }
-
-                return i;
-        }
 }

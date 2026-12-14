@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 
 namespace StarBreaker.Tools.SbCli;
@@ -278,5 +279,72 @@ public static partial class DraftSemanticResolver
                         CultureInfo.InvariantCulture,
                         $"ERR ambiguous match in {relPath} ({hits.Count} hits in scope {scopeLabel}): lines {string.Join(", ", ranges)}"
                 );
+        }
+
+        public static bool IsFirstMemberSingleLineField(MemberDeclarationSyntax node, SourceText sourceText)
+        {
+                if (node is not TypeDeclarationSyntax typeDecl || typeDecl.Members.Count == 0)
+                        return false;
+
+                if (typeDecl.Members[0] is not BaseFieldDeclarationSyntax field)
+                        return false;
+
+                (int start, int end) = GetDeclarationLineRange(field, sourceText);
+                return start == end;
+        }
+
+        public static string FormatBlockLines(IReadOnlyList<string> lines)
+        {
+                if (lines.Count == 0)
+                        return string.Empty;
+
+                return string.Join('\n', lines) + "\n";
+        }
+
+        public static List<string> ReindentUnindentedLines(IReadOnlyList<string> lines, string targetIndent)
+        {
+                if (lines.Count == 0 || targetIndent.Length == 0)
+                        return new List<string>(lines);
+
+                int minIndent = GetMinimumNonBlankIndent(lines);
+                if (minIndent != 0)
+                        return new List<string>(lines);
+
+                var adjusted = new List<string>(lines.Count);
+                foreach (string line in lines)
+                {
+                        adjusted.Add(string.IsNullOrWhiteSpace(line) ? string.Empty : targetIndent + line);
+                }
+
+                return adjusted;
+        }
+
+        public static int GetMinimumNonBlankIndent(IReadOnlyList<string> lines)
+        {
+                int min = int.MaxValue;
+                foreach (string line in lines)
+                {
+                        if (string.IsNullOrWhiteSpace(line))
+                                continue;
+
+                        int indent = CountLeadingSpaces(line);
+                        if (indent < min)
+                                min = indent;
+                }
+
+                return min == int.MaxValue ? 0 : min;
+        }
+
+        public static string GetLeadingSpaces(string line) => line[..CountLeadingSpaces(line)];
+
+        public static int CountLeadingSpaces(string line)
+        {
+                int i = 0;
+                while (i < line.Length && line[i] == ' ')
+                {
+                        ++i;
+                }
+
+                return i;
         }
 }

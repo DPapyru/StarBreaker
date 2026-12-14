@@ -10,7 +10,7 @@ Cross-agent, open-source workflow for navigating, editing, and verifying StarBre
 ## 1. Query & Read Priority
 
 1. **Semantic .NET queries first (`./src/tools/SbCli/sb`)**:
-   - Use `def`, `refs`, `instances`, `members`, `diag`, and `batch` to obtain typed symbol locations without dumping full files into context.
+   - Use `def`, `refs`, `instances`, `members`, `show`, `diag`, and `batch` to obtain typed symbol locations and member/type source (`sb show <Symbol>`) without dumping full files or running extra `sed -n` line lookups.
    - Prefer `sb batch` (commands on stdin) to run multiple semantic queries in one shell invocation.
 2. **Literal / regex text search**: Use `rg -n` for string literals, config keys, or non-C# files.
 3. **Direct file reads**: Use `cat` for small files or `sed -n 'a,bp'` for targeted line ranges returned by `sb` / `rg`.
@@ -33,19 +33,29 @@ Minimize LLM round-trips by combining independent or pipelined shell commands in
 1. **One target file per draft**: Write each target file's edits to its own file under `.local/agent-edits/` (gitignored), using single-quoted heredocs (`cat <<'EOF' > .local/agent-edits/01-Target.edit`) to avoid shell escaping:
    ```text
    @file src/game/Entities/EntitySystem.cs
-   @a 15 | public const int DefaultCapacity
+   @a sym EntitySystem
            public const int MaxBatch = 64;
    @end
+   @r match in EntitySystem.Despawn(Entity?)
+   if (entity is null || !entity.Active)
+           return false;
+   @with
+   if (entity is null || !entity.Active || entity.SlotIndex < 0)
+           return false;
+   @end
    ```
-   Directives: `@a <line>` (append after, `0` = top), `@i <line>` (insert before), `@r <start>[-<end>]` (replace), `@d <start>[-<end>]` (delete, no `@end`), `@w` (create/overwrite entire file). Optional `| <anchor>` validates target line content.
-2. **Anchor line numbers to `git HEAD`**: Every line number in a draft refers to the current `git HEAD` file; `sb apply` validates all drafts atomically and applies edits bottom-to-top internally.
-3. **Apply once and read silent diagnostics**:
+   Directives:
+   - **Symbol-level (no line numbers)**: `@r sym <Symbol>` (replace member), `@d sym <Symbol>` (delete member, no `@end`), `@a sym <Symbol>` / `@i sym <Symbol>` (insert after/before member, or append to end / insert at start of a `<Type>` body). Disambiguate overloads via `Type.Method(int)`.
+   - **Scoped snippet match**: `@r/@a/@i match [in <Symbol>]` with `<pattern>` -> `@with` -> `<replacement>` -> `@end` (indentation-normalized strict single match).
+   - **Line-number (legacy/mixed)**: `@a <line>` (`0` = top), `@i <line>`, `@r <start>[-<end>]`, `@d <start>[-<end>]` (no `@end`), `@w` (overwrite whole file); optional `| <anchor>`.
+2. **Pre-edit atomic baseline**: Line, `sym`, and `match` directives may be mixed in one draft; all resolve against the pre-edit `git HEAD` `SyntaxTree`, validate non-overlap atomically, and apply bottom-to-top internally.
+3. **Apply once and read silent diagnostics (compile + `SbLint`)**:
    ```sh
    ./src/tools/SbCli/sb apply .local/agent-edits
    ```
-   - **Validation failure (exit `2`)**: Zero files written; drafts stay intact for correction.
-   - **0 compile errors (exit `0`)**: **0 bytes on stdout/stderr** and applied drafts are auto-deleted.
-   - **Compile errors (default exit `0`)**: Edited files remain on disk and only compact `path:line [CSxxxx] msg` lines print (pass `--strict-exit` for exit `1`).
+   - **Validation failure (exit `2`)**: Zero files written; drafts stay intact with ambiguity/preview diagnostics.
+   - **0 diagnostics (exit `0`)**: **0 bytes on stdout/stderr** and applied drafts are auto-deleted.
+   - **Compile or `SbLint` diagnostics (default exit `0`)**: Edited files remain on disk and compact `path:line [ID] msg` lines print (Warnings labeled `warning:` do not trigger `--strict-exit` exit `1`; pass `--no-lint` to skip `SbLint`).
 
 ## 5. High-Frequency Micro-Commits & PR Squash Summary
 
