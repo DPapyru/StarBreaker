@@ -119,6 +119,7 @@ public sealed class SbCliV3SemanticEditTests
                 string socketPath = Path.Combine(root, ".local", "sbcli", "daemon.sock");
                 using var cts = new CancellationTokenSource();
                 Task? serverTask = null;
+                DaemonServer? server = null;
                 try
                 {
                         CreateMinimalGameWorkspace(
@@ -138,7 +139,7 @@ public sealed class SbCliV3SemanticEditTests
                         );
 
                         RoslynWorkspaceHost host = RoslynWorkspaceHost.CreateFromDisk(root);
-                        using var server = new DaemonServer(host, socketPath, TimeSpan.FromSeconds(30));
+                        server = new DaemonServer(host, socketPath, TimeSpan.FromSeconds(30));
                         serverTask = Task.Run(() => server.RunAsync(cts.Token));
                         WaitForSocketReady(socketPath);
 
@@ -187,6 +188,7 @@ public sealed class SbCliV3SemanticEditTests
                                 }
                         }
 
+                        server?.Dispose();
                         DeleteDirectoryQuietly(root);
                 }
         }
