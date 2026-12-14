@@ -13,13 +13,31 @@ public enum DraftOpKind
         WriteAll,
 }
 
+public enum DraftTargetMode
+{
+        Line,
+        Symbol,
+        Match,
+}
+
 public sealed record DraftOperation(
         DraftOpKind Kind,
         int StartLine,
         int EndLine,
         string? Anchor,
         List<string> Lines,
-        int DraftLineNumber
+        int DraftLineNumber,
+        DraftTargetMode TargetMode = DraftTargetMode.Line,
+        string? TargetSymbol = null,
+        List<string>? MatchLines = null
+);
+
+public sealed record ResolvedTextEdit(
+        int Start,
+        int End,
+        string Replacement,
+        DraftOpKind Kind,
+        string Description
 );
 
 public sealed class ParsedDraft
