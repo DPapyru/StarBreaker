@@ -23,6 +23,10 @@ public sealed class DraftParseState
         public string? ActiveAnchor { get; set; }
         public int ActiveDraftLineNumber { get; set; }
         public List<string>? ActiveLines { get; set; }
+        public DraftTargetMode ActiveTargetMode { get; set; } = DraftTargetMode.Line;
+        public string? ActiveTargetSymbol { get; set; }
+        public List<string>? ActiveMatchLines { get; set; }
+        public bool ActiveSeenWith { get; set; }
 
         public DraftParseState(string draftPath, string repoRoot, List<string> errors)
         {
@@ -32,7 +36,7 @@ public sealed class DraftParseState
         }
 }
 
-public static class DraftParser
+public static partial class DraftParser
 {
         public static List<string> CollectDraftFiles(
                 IReadOnlyList<string> inputs,
@@ -161,7 +165,7 @@ public static class DraftParser
         {
                 if (state.ActiveKind is not null)
                 {
-                        ProcessBlockBodyLine(state, line);
+                        ProcessBlockBodyLine(state, line, lineNumber);
                         return;
                 }
 
@@ -175,30 +179,34 @@ public static class DraftParser
                         return;
                 }
 
-                ProcessDirectiveLine(state, trimmedEnd, lineNumber);
-        }
-
-        public static void ProcessBlockBodyLine(DraftParseState state, string line)
-        {
-                if (line.TrimEnd() == "@end")
+                if (trimmedEnd == "@with")
                 {
-                        state.Operations.Add(
-                                new DraftOperation(
-                                        state.ActiveKind!.Value,
-                                        state.ActiveStartLine,
-                                        state.ActiveEndLine,
-                                        state.ActiveAnchor,
-                                        state.ActiveLines!,
-                                        state.ActiveDraftLineNumber
-                                )
-                        );
-                        state.ActiveKind = null;
-                        state.ActiveLines = null;
-                        state.ActiveAnchor = null;
+                        state.Errors.Add(FormatDraftError(state.DraftPath, lineNumber, "unexpected @with"));
                         return;
                 }
 
-                state.ActiveLines!.Add(line);
+                ProcessDirectiveLine(state, trimmedEnd, lineNumber);
+        }
+
+        public static void ProcessBlockBodyLine(DraftParseState state, string line, int lineNumber)
+        {
+                string trimmedEnd = line.TrimEnd();
+                if (trimmedEnd == "@with")
+                {
+                        HandleWithSeparator(state, lineNumber);
+                        return;
+                }
+
+                if (trimmedEnd == "@end")
+                {
+                        FinishActiveBlock(state, lineNumber);
+                        return;
+                }
+
+                if (state.ActiveTargetMode == DraftTargetMode.Match && !state.ActiveSeenWith)
+                        state.ActiveMatchLines!.Add(line);
+                else
+                        state.ActiveLines!.Add(line);
         }
 
         public static void ProcessDirectiveLine(DraftParseState state, string line, int lineNumber)
@@ -228,25 +236,25 @@ public static class DraftParser
         {
                 if (IsDirectivePrefix(line, "@a"))
                 {
-                        ParseSingleLineDirective(state, DraftOpKind.AppendAfter, line[2..], lineNumber, allowZero: true);
+                        ParseEditDirective(state, DraftOpKind.AppendAfter, line[2..], lineNumber, allowZero: true, expectsBlock: true);
                         return;
                 }
 
                 if (IsDirectivePrefix(line, "@i"))
                 {
-                        ParseSingleLineDirective(state, DraftOpKind.InsertBefore, line[2..], lineNumber, allowZero: false);
+                        ParseEditDirective(state, DraftOpKind.InsertBefore, line[2..], lineNumber, allowZero: false, expectsBlock: true);
                         return;
                 }
 
                 if (IsDirectivePrefix(line, "@r"))
                 {
-                        ParseRangeDirective(state, DraftOpKind.ReplaceRange, line[2..], lineNumber, expectsBlock: true);
+                        ParseEditDirective(state, DraftOpKind.ReplaceRange, line[2..], lineNumber, allowZero: false, expectsBlock: true);
                         return;
                 }
 
                 if (IsDirectivePrefix(line, "@d"))
                 {
-                        ParseRangeDirective(state, DraftOpKind.DeleteRange, line[2..], lineNumber, expectsBlock: false);
+                        ParseEditDirective(state, DraftOpKind.DeleteRange, line[2..], lineNumber, allowZero: false, expectsBlock: false);
                         return;
                 }
 
@@ -369,6 +377,10 @@ public static class DraftParser
                 state.ActiveAnchor = anchor;
                 state.ActiveDraftLineNumber = draftLineNumber;
                 state.ActiveLines = new List<string>();
+                state.ActiveTargetMode = DraftTargetMode.Line;
+                state.ActiveTargetSymbol = null;
+                state.ActiveMatchLines = null;
+                state.ActiveSeenWith = false;
         }
 
         public static void FinalizeDraftParse(DraftParseState state)
