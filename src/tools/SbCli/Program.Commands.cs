@@ -101,7 +101,7 @@ public static partial class Program
                 {
                         return WriteCommandError(
                                 stderr,
-                                "Usage: sb apply <draft-file-or-dir...> [--worktree] [--keep-drafts] [--strict-exit] [--no-diag] [--no-daemon]"
+                                "Usage: sb apply <draft-file-or-dir...> [--worktree] [--keep-drafts] [--strict-exit] [--no-diag] [--no-lint] [--no-daemon]"
                         );
                 }
 
@@ -180,7 +180,7 @@ public static partial class Program
         {
                 string socketPath = DaemonProtocol.ResolveSocketPath(repoRoot, parsed.SocketPath);
                 int idleSeconds = parsed.IdleSeconds ?? DaemonProtocol.DefaultIdleSeconds;
-                string[] diagArgs = BuildDiagArgs(csRelativePaths, diagScope, parsed.Limit);
+                string[] diagArgs = BuildDiagArgs(csRelativePaths, diagScope, parsed.Limit, parsed.NoLint);
 
                 DaemonResponse? response = DaemonClient.TryExecute(
                         repoRoot,
@@ -216,7 +216,11 @@ public static partial class Program
         )
         {
                 var engine = new SymbolQueryEngine(host);
-                List<DiagnosticHit> diagnostics = engine.QueryDiagnostics(csRelativePaths, diagScope);
+                List<DiagnosticHit> diagnostics = engine.QueryDiagnostics(
+                        csRelativePaths,
+                        diagScope,
+                        includeLint: !parsed.NoLint
+                );
                 string formatted = CompactFormatter.FormatDiagnostics(diagnostics, parsed.Limit);
                 if (formatted.Length > 0)
                         stdout.Write(formatted);
@@ -325,9 +329,14 @@ public static partial class Program
                 return QueryScope.All;
         }
 
-        public static string[] BuildDiagArgs(IReadOnlyList<string> csRelativePaths, QueryScope scope, int limit)
+        public static string[] BuildDiagArgs(
+                IReadOnlyList<string> csRelativePaths,
+                QueryScope scope,
+                int limit,
+                bool noLint = false
+        )
         {
-                var args = new List<string>(csRelativePaths.Count + 5)
+                var args = new List<string>(csRelativePaths.Count + 6)
                 {
                         "diag",
                 };
@@ -336,6 +345,9 @@ public static partial class Program
                 args.Add(FormatScopeName(scope));
                 args.Add("--limit");
                 args.Add(limit.ToString(CultureInfo.InvariantCulture));
+                if (noLint)
+                        args.Add("--no-lint");
+
                 return args.ToArray();
         }
 

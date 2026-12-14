@@ -111,10 +111,11 @@ public static class CompactFormatter
                 for (int i = 0; i < take; ++i)
                 {
                         DiagnosticHit diag = diagnostics[i];
+                        string severityTag = diag.Severity == DiagnosticSeverity.Warning ? "warning: " : string.Empty;
                         builder.AppendLine(
                                 string.Create(
                                         CultureInfo.InvariantCulture,
-                                        $"{diag.FilePath}:{diag.Line} [{diag.Id}] {diag.Message}"
+                                        $"{diag.FilePath}:{diag.Line} [{diag.Id}] {severityTag}{diag.Message}"
                                 )
                         );
                 }

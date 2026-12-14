@@ -8,7 +8,7 @@ namespace StarBreaker.Players;
 
 public static class PlayerRenderer
 {
-        private static readonly PlayerPart[] FrontOrder = Enum.GetValues<PlayerPart>();
+        public static readonly PlayerPart[] FrontOrder = Enum.GetValues<PlayerPart>();
 
         public static void Draw(SpriteBatch batch, Texture2D pixel, Vector2 foot, ReadOnlySpan<PlayerBone> bones)
         {
@@ -41,20 +41,42 @@ public static class PlayerRenderer
                 if (depth > 0f)
                 {
                         return [
-                                PlayerPart.RightUpperArm, PlayerPart.RightForearm, PlayerPart.RightHand,
-                                PlayerPart.RightThigh, PlayerPart.RightShin, PlayerPart.RightFoot,
-                                PlayerPart.LowerBody, PlayerPart.UpperBody, PlayerPart.Neck, PlayerPart.Head,
-                                PlayerPart.LeftThigh, PlayerPart.LeftShin, PlayerPart.LeftFoot,
-                                PlayerPart.LeftUpperArm, PlayerPart.LeftForearm, PlayerPart.LeftHand
+                                PlayerPart.RightUpperArm,
+                                PlayerPart.RightForearm,
+                                PlayerPart.RightHand,
+                                PlayerPart.RightThigh,
+                                PlayerPart.RightShin,
+                                PlayerPart.RightFoot,
+                                PlayerPart.LowerBody,
+                                PlayerPart.UpperBody,
+                                PlayerPart.Neck,
+                                PlayerPart.Head,
+                                PlayerPart.LeftThigh,
+                                PlayerPart.LeftShin,
+                                PlayerPart.LeftFoot,
+                                PlayerPart.LeftUpperArm,
+                                PlayerPart.LeftForearm,
+                                PlayerPart.LeftHand
                         ];
                 }
 
                 return [
-                        PlayerPart.LeftUpperArm, PlayerPart.LeftForearm, PlayerPart.LeftHand,
-                        PlayerPart.LeftThigh, PlayerPart.LeftShin, PlayerPart.LeftFoot,
-                        PlayerPart.LowerBody, PlayerPart.UpperBody, PlayerPart.Neck, PlayerPart.Head,
-                        PlayerPart.RightThigh, PlayerPart.RightShin, PlayerPart.RightFoot,
-                        PlayerPart.RightUpperArm, PlayerPart.RightForearm, PlayerPart.RightHand
+                        PlayerPart.LeftUpperArm,
+                        PlayerPart.LeftForearm,
+                        PlayerPart.LeftHand,
+                        PlayerPart.LeftThigh,
+                        PlayerPart.LeftShin,
+                        PlayerPart.LeftFoot,
+                        PlayerPart.LowerBody,
+                        PlayerPart.UpperBody,
+                        PlayerPart.Neck,
+                        PlayerPart.Head,
+                        PlayerPart.RightThigh,
+                        PlayerPart.RightShin,
+                        PlayerPart.RightFoot,
+                        PlayerPart.RightUpperArm,
+                        PlayerPart.RightForearm,
+                        PlayerPart.RightHand
                 ];
         }
 

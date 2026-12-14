@@ -16,14 +16,14 @@ public readonly record struct PlayerBone(PlayerPart Part, Vector3 Start, Vector3
 
 public sealed partial class PlayerPose
 {
-        private const float HipHeight = 28f;
-        private const float LowerBodyHeight = 7f;
-        private const float UpperBodyHeight = 10f;
-        private const float NeckHeight = 3f;
-        private const float HeadHeight = 9f;
+        public const float HipHeight = 28f;
+        public const float LowerBodyHeight = 7f;
+        public const float UpperBodyHeight = 10f;
+        public const float NeckHeight = 3f;
+        public const float HeadHeight = 9f;
         public const float StandingHeight = HipHeight + LowerBodyHeight + UpperBodyHeight + NeckHeight + HeadHeight;
-        private const float LegSegment = 16f;
-        private readonly PlayerBone[] _bones = new PlayerBone[(int)PlayerPart.RightFoot + 1];
+        public const float LegSegment = 16f;
+        public readonly PlayerBone[] _bones = new PlayerBone[(int)PlayerPart.RightFoot + 1];
         public ReadOnlySpan<PlayerBone> Bones => _bones;
 
         public PlayerPose() => Update(Vector2.Zero, MathHelper.PiOver2, false, true, 0f);
@@ -52,10 +52,10 @@ public sealed partial class PlayerPose
                 SetLeg(PlayerPart.RightThigh, pelvis - offset, _right, forward, facingRadians);
         }
 
-        private static float HipLimit(Vector3 foot) =>
+        public static float HipLimit(Vector3 foot) =>
                 foot.Z + MathF.Sqrt(MathF.Max(0f, 4f * LegSegment * LegSegment - foot.X * foot.X - foot.Y * foot.Y));
 
-        private void SetArm(PlayerPart arm, Vector3 chest, Vector3 side, Vector3 forward, float swing, float facing)
+        public void SetArm(PlayerPart arm, Vector3 chest, Vector3 side, Vector3 forward, float swing, float facing)
         {
                 Vector3 shoulder = chest + side * 6f;
                 Vector3 hand = chest + side * 8f + forward * (2f + swing * 9f) - Vector3.UnitZ * 15f;
@@ -66,7 +66,7 @@ public sealed partial class PlayerPose
                 Set(arm + 2, wrist, wrist - Vector3.UnitZ * 4f, angle);
         }
 
-        private void SetLeg(PlayerPart thigh, Vector3 hip, Vector3 foot, Vector3 forward, float facing)
+        public void SetLeg(PlayerPart thigh, Vector3 hip, Vector3 foot, Vector3 forward, float facing)
         {
                 var (knee, ankle) = SolveLimb(hip, foot, forward, LegSegment);
                 float bend = foot.Z * 0.1f;
@@ -95,6 +95,6 @@ public sealed partial class PlayerPose
                 return (root + delta * 0.5f + perpendicular * radius, target);
         }
 
-        private void Set(PlayerPart part, Vector3 start, Vector3 end, float angle) =>
+        public void Set(PlayerPart part, Vector3 start, Vector3 end, float angle) =>
                 _bones[(int)part] = new PlayerBone(part, start, end, angle);
 }
