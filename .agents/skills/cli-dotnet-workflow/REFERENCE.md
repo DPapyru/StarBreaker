@@ -5,7 +5,7 @@ Complete CLI specification, draft protocol, daemon management, AGY customization
 ## 1. Entrypoint Script (`./src/tools/SbCli/sb`)
 
 - Invokes prebuilt `src/tools/SbCli/bin/Release/net8.0/SbCli.dll` (falling back to `Debug` if present).
-- Automatically runs `dotnet build src/tools/SbCli/SbCli.csproj -c Release --nologo -v quiet` when the DLL is missing or any `*.cs` / `SbCli.csproj` under `src/tools/SbCli/` is newer than the DLL, and stops any running daemon built from an older binary.
+- Automatically runs `dotnet build src/tools/SbCli/SbCli.csproj -c Release --nologo -v quiet` when the DLL is missing or any `*.cs` / `*.csproj` under `src/tools/SbCli/` or `src/tools/SbLint/` is newer than the DLL, and stops any running daemon built from an older binary.
 - All runtime state (`.local/sbcli/daemon.sock`, `.local/sbcli/daemon.sock.pid`, `.local/sbcli/*.metadata.json`) and edit drafts (`.local/agent-edits/`) live under gitignored `.local/`.
 
 ## 2. Command & Option Reference
@@ -31,7 +31,8 @@ Complete CLI specification, draft protocol, daemon management, AGY customization
 | `sb refs <Symbol>` | `--kind all\|call\|type\|read\|write` | `REF <kind> [<signature>] @ <relPath>:<line> \| <snippet>` |
 | `sb instances <TypeName>` | Common options | `NEW` / `PROD` / `CALL` / `VAR` hits (ordered by bucket) |
 | `sb members <TypeName>` | `--kind all\|method\|field\|prop` | `MEM <kind> <signature> @ <relPath>:<line>` |
-| `sb diag [file...]` | Common options | `<relPath>:<line> [<Id>] <Message>` (0 bytes when clean; errors sorted before warnings) |
+| `sb show <Symbol> [fileFilter]` | Common options | `SHOW <kind> <sig> @ <relPath>:<start>-<end>` + full source (or `AMBIGUOUS` + `CAND` list on overload/`partial` match) |
+| `sb diag [file...]` | `--no-lint`, Common options | `<relPath>:<line> [<Id>] [warning: ]<Message>` (compile + `SbLint`; 0 bytes when clean; errors before warnings) |
 | `sb batch` | Common options | Reads lines from stdin (`#` comments and blank lines ignored; quotes supported); emits `=== <line> ===` per command; nested `batch` forbidden (exit `2`) |
 
 Output truncation uses `--limit` (default `30`) and caps line snippets at `100` characters. Overflow appends `... +<N> more (limit <L>): <file> (+<count>), ...` (up to 8 files plus remaining file count).
@@ -49,15 +50,16 @@ EOF
 ### Apply Command
 
 ```sh
-./src/tools/SbCli/sb apply <draft-file-or-dir...> [--worktree] [--keep-drafts] [--strict-exit] [--no-diag] [--no-daemon] [--scope game|tests|all] [--limit 30]
+./src/tools/SbCli/sb apply <draft-file-or-dir...> [--worktree] [--keep-drafts] [--strict-exit] [--no-diag] [--no-lint] [--no-daemon] [--scope game|tests|all] [--limit 30]
 ```
 
 | Option | Behavior |
 | :--- | :--- |
 | `--worktree` | Skips the default `git status` clean-target check against `HEAD` (useful when fixing errors on an uncommitted file). |
 | `--keep-drafts` | Retains draft files after successful apply instead of deleting them automatically. |
-| `--strict-exit` | Returns exit code `1` (instead of default `0`) when post-apply Roslyn diagnostics find compile errors. |
-| `--no-diag` | Skips post-apply Roslyn incremental diagnostics. |
+| `--strict-exit` | Returns exit code `1` (instead of default `0`) when post-apply compile or `SbLint` diagnostics find **Error**-level issues (Warnings do not trigger exit `1`). |
+| `--no-diag` | Skips post-apply Roslyn and `SbLint` incremental diagnostics. |
+| `--no-lint` | Skips `SbLint` rules while still running Roslyn compile diagnostics. |
 | `--no-daemon` | Runs post-apply diagnostics in-process rather than via the daemon. |
 
 Notes:
@@ -90,14 +92,18 @@ Each draft file modifies **exactly one** repository-relative target file. All li
 | `@i <line> [\| <anchor>]` | Yes (`@end`) | Insert lines before `<line>` | `<line> >= 1` |
 | `@r <start>[-<end>] [\| <anchor>]` | Yes (`@end`) | Replace inclusive range `<start>..<end>` | `1 <= start <= end`; single `<n>` replaces line `<n>`; anchor checked against `<start>` |
 | `@d <start>[-<end>] [\| <anchor>]` | No | Delete inclusive range `<start>..<end>` | Single-line directive (do **not** add `@end`); anchor checked against `<start>` |
+| `@r sym <Symbol>` | Yes (`@end`) | Replace entire member/type declaration | Preserves leading blank lines & indentation; disambiguate overloads via `Type.Method(int)` |
+| `@d sym <Symbol>` | No | Delete entire member/type declaration | Single-line directive (no `@end`); removes at most one trailing blank separator line |
+| `@a sym <Symbol>` / `@i sym <Symbol>` | Yes (`@end`) | Insert after/before member, or append to end / insert at start of `<Type>` body | Auto-indents unindented blocks to target/member indent |
+| `@r/@a/@i match [in <Symbol>]` | Yes (`@with` + `@end`) | Replace / insert after / insert before snippet | Indentation-normalized strict single match (0 hits prints scope preview; >1 hits prints all hit ranges) |
 | `@w` | Yes (`@end`) | Create or overwrite entire file | No arguments; cannot mix with other directives in the same draft |
 
 ### Validation Guarantees (All-or-Nothing Before Disk Write)
 
-1. Rejects missing `@file`, multiple `@file`, unclosed blocks, unknown directives, or empty drafts.
+1. Rejects missing `@file`, multiple `@file`, unclosed blocks, missing/duplicate `@with`, unknown directives, or empty drafts.
 2. Rejects duplicate target paths across the same `sb apply` invocation.
 3. Rejects dirty targets relative to `git HEAD` unless `--worktree` is set.
-4. Rejects out-of-bounds lines, overlapping edits, and `| <anchor>` substring mismatches (case-sensitive `Ordinal`, printing ±2 context lines around the target line with a `>` marker).
+4. Rejects out-of-bounds lines, missing/ambiguous `sym` (listing candidate signatures + ranges), 0/multi-hit `match`, overlapping mixed edits, and `| <anchor>` mismatches.
 5. On any failure above, exits `2`, modifies zero target files, and leaves drafts untouched.
 
 ### Draft Example
@@ -118,9 +124,9 @@ EOF
 
 | Code | Meaning |
 | :--- | :--- |
-| `0` | Success (`def`/`refs`/`instances`/`members`/`batch`/`daemon`; `diag` with 0 compile errors; `apply` written, even with compile errors unless `--strict-exit`). |
-| `1` | `diag` reported compile error(s); `apply --strict-exit` reported compile error(s); `daemon start` failed; runtime I/O or missing `StarBreaker.sln` error. |
-| `2` | Invalid arguments/options, unknown command/subcommand, nested `batch`, or `apply` pre-write validation failure (syntax, dirty target, anchor mismatch, overlap, bounds, duplicate target). |
+| `0` | Success (`def`/`refs`/`instances`/`members`/`show`/`batch`/`daemon`; `diag` with 0 error-level diagnostics; `apply` written, even with errors unless `--strict-exit`). |
+| `1` | `diag` or `apply --strict-exit` reported compile or `SbLint` error(s) (warnings alone exit `0`); `daemon start` failed; runtime I/O or missing `StarBreaker.sln` error. |
+| `2` | Invalid arguments/options, unknown command/subcommand, nested `batch`, or `apply` pre-write validation failure (syntax, dirty target, anchor/sym/match failure, overlap, bounds, duplicate target). |
 
 ## 5. Antigravity (AGY) Customization Verification & Guard Hook
 

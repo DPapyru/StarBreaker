@@ -107,11 +107,17 @@ public static class DraftEditApplier
                 }
 
                 List<string> sourceLines = DraftParser.SplitFileLines(File.ReadAllText(draft.TargetFullPath, Encoding.UTF8));
-                ValidateLineOperations(draft, sourceLines, errors);
+                string normalizedText = DraftParser.JoinFileLines(sourceLines);
+                List<ResolvedTextEdit> resolvedEdits = DraftSemanticResolver.ResolveDraftOperations(
+                        draft,
+                        normalizedText,
+                        sourceLines,
+                        errors
+                );
                 if (errors.Count > startErrors)
                         return null;
 
-                string newContent = ApplyOperationsInMemory(sourceLines, draft.Operations);
+                string newContent = DraftSemanticResolver.ApplyResolvedEdits(normalizedText, resolvedEdits);
                 return new PlannedFileWrite(draft.DraftPath, draft.TargetRelativePath, draft.TargetFullPath, newContent);
         }
 
