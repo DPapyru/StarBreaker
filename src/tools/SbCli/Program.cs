@@ -15,6 +15,7 @@ public sealed class ParsedCommand
         public QueryScope Scope { get; set; } = QueryScope.All;
         public bool HasExplicitScope { get; set; }
         public int Limit { get; set; } = CompactFormatter.DefaultLimit;
+        public bool HasExplicitLimit { get; set; }
         public string? KindValue { get; set; }
         public string? RepoRoot { get; set; }
         public string? SocketPath { get; set; }
@@ -202,6 +203,7 @@ public static partial class Program
                         "refs" => RunRefs(engine, parsed, stdout, stderr),
                         "instances" => RunInstances(engine, parsed, stdout, stderr),
                         "members" => RunMembers(engine, parsed, stdout, stderr),
+                        "show" => RunShow(engine, parsed, stdout, stderr),
                         "diag" => RunDiag(engine, parsed, stdout),
                         _ => WriteCommandError(stderr, $"Unknown command '{parsed.Command}'."),
                 };
@@ -253,6 +255,17 @@ public static partial class Program
                 return 0;
         }
 
+        public static int RunShow(SymbolQueryEngine engine, ParsedCommand parsed, TextWriter stdout, TextWriter stderr)
+        {
+                if (parsed.Positionals.Count < 1)
+                        return WriteCommandError(stderr, "Usage: sb show <Symbol> [fileFilter] [--scope game|tests|all] [--limit N]");
+
+                string? fileFilter = parsed.Positionals.Count > 1 ? parsed.Positionals[1] : null;
+                List<ShowDeclaration> declarations = engine.QueryShow(parsed.Positionals[0], fileFilter, parsed.Scope);
+                stdout.Write(SymbolQueryEngine.FormatShowResult(declarations, parsed.Positionals[0], parsed.Limit, parsed.HasExplicitLimit));
+                return 0;
+        }
+
         public static int RunDiag(SymbolQueryEngine engine, ParsedCommand parsed, TextWriter stdout)
         {
                 List<DiagnosticHit> diagnostics = engine.QueryDiagnostics(
@@ -275,6 +288,7 @@ public static partial class Program
                 stdout.WriteLine("  refs <Symbol> [--kind all|call|type|read|write] [--scope game|tests|all] [--limit 30] [--no-daemon]");
                 stdout.WriteLine("  instances <TypeName> [--scope game|tests|all] [--limit 30] [--no-daemon]");
                 stdout.WriteLine("  members <TypeName> [--kind all|method|field|prop] [--scope game|tests|all] [--limit 30] [--no-daemon]");
+                stdout.WriteLine("  show <Symbol> [fileFilter] [--scope game|tests|all] [--limit N] [--no-daemon]");
                 stdout.WriteLine("  diag [file...] [--scope game|tests|all] [--limit 30] [--no-lint] [--no-daemon]");
                 stdout.WriteLine("  batch [--scope game|tests|all] [--no-daemon]");
                 stdout.WriteLine("  apply <draft-file-or-dir...> [--worktree] [--keep-drafts] [--strict-exit] [--no-diag] [--no-lint] [--no-daemon]");
