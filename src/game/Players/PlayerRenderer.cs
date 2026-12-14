@@ -8,7 +8,7 @@ namespace StarBreaker.Players;
 
 public static class PlayerRenderer
 {
-        private static readonly PlayerPart[] FrontOrder = Enum.GetValues<PlayerPart>();
+        public static readonly PlayerPart[] FrontOrder = Enum.GetValues<PlayerPart>();
 
         public static void Draw(SpriteBatch batch, Texture2D pixel, Vector2 foot, ReadOnlySpan<PlayerBone> bones)
         {

@@ -14,15 +14,15 @@ public sealed class PlayerPhysics
         public const double TimeToApex = 0.3;
         public const double Gravity = 2 * JumpHeight / (TimeToApex * TimeToApex);
 
-        private readonly Entity _entity;
-        private readonly TileMap _map;
-        private readonly TileColliderComponent _collider;
-        private double _height;
-        private double _verticalVelocity;
+        public readonly Entity _entity;
+        public readonly TileMap _map;
+        public readonly TileColliderComponent _collider;
+        public double _height;
+        public double _verticalVelocity;
 
         public float FootZ => (float)_height;
         public float VerticalVelocity => (float)_verticalVelocity;
-        public bool IsGrounded { get; private set; } = true;
+        public bool IsGrounded { get; set; } = true;
 
         public PlayerPhysics(Entity entity, TileMap map)
         {
@@ -52,7 +52,7 @@ public sealed class PlayerPhysics
                 return _entity.Position - start;
         }
 
-        private void Move(Vector2 delta, float dt)
+        public void Move(Vector2 delta, float dt)
         {
                 double nextHeight = _height + (_verticalVelocity - Gravity * dt * 0.5) * dt;
                 _verticalVelocity -= Gravity * dt;
