@@ -18,10 +18,13 @@ public sealed partial class HeadlessFrameIntegrationTests
                 var map = new TileMap(40, 24, StarBreakerGame.DemoTileSize, StarBreakerGame.DemoElevationStep);
                 StarBreakerGame.PopulateDemoTileMap(map);
                 StarBreakerGame.RegisterPlayer(map, new GameSettings());
-                return EntitySystem.Spawn(StarBreakerGame.PlayerTypeId, new Vector2(8.5f, 14.5f) * map.TileSize);
+                return EntitySystem.Spawn(StarBreakerGame.PlayerTypeId, StarBreakerGame.DemoPlayerSpawnTile * map.TileSize);
         }
 
-        /// <summary>The dash takes over sprint, stops at the ledge and locks out jump.</summary>
+        /// <summary>
+        /// 验证疾跑双击冲刺斩接管移动、在台阶处被地形阻挡并锁定跳跃输入。
+        /// </summary>
+        /// <param name="fps">无头模拟帧率。</param>
         [Theory]
         [InlineData(30)]
         [InlineData(60)]
@@ -54,7 +57,10 @@ public sealed partial class HeadlessFrameIntegrationTests
                 Assert.Equal(188f, player.Position.X);
         }
 
-        /// <summary>The slam freezes horizontal motion and plays recovery on the first grounded frame.</summary>
+        /// <summary>
+        /// 验证空中下砸冻结水平位移、在触地首帧进入落地硬直并在收招后恢复移动。
+        /// </summary>
+        /// <param name="fps">无头模拟帧率。</param>
         [Theory]
         [InlineData(30)]
         [InlineData(60)]
@@ -88,7 +94,9 @@ public sealed partial class HeadlessFrameIntegrationTests
                 Assert.True(player.Position.X > start.X);
         }
 
-        /// <summary>Mouse presses still reach the combo controller during movement lock.</summary>
+        /// <summary>
+        /// 验证移动锁定期间鼠标按键仍能传入攻击控制器并正确派生上挑连段。
+        /// </summary>
         [Fact]
         public void MouseCombo_QueuesUppercutWhileLocked()
         {
