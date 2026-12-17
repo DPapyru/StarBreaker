@@ -131,7 +131,7 @@ public sealed partial class StarBreakerGame
                 var physics = entity.GetComponent<PlayerPhysics>();
                 Vector2 foot = PlayerRenderer.ProjectFoot(entity.Position, physics.FootZ, _tileMap!.ElevationStep, _cameraPos);
                 var pose = entity.GetComponent<PlayerPose>();
-                PlayerRenderer.Draw(spriteBatch, _pixel, foot, pose.Bones);
-                PlayerRenderer.DrawWeapon(spriteBatch, _pixel, foot, pose.Weapon);
+                PlayerRenderer.Draw(spriteBatch, _pixel, foot, pose.Bones, pose.StandingHeight);
+                PlayerRenderer.DrawWeapon(spriteBatch, _pixel, foot, pose.Weapon, pose.StandingHeight);
         }
 }
