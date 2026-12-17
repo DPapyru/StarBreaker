@@ -14,15 +14,33 @@ public static class PlayerRenderer
         public static readonly PlayerPart[] FrontOrder = Enum.GetValues<PlayerPart>();
         public static readonly float[] FacingHueAngles =
         [
-                0f, MathF.PI / 6f, MathF.PI / 4f, MathF.PI / 2f,
-                3f * MathF.PI / 4f, 5f * MathF.PI / 6f, MathF.PI
+                0f,
+                MathF.PI / 6f,
+                MathF.PI / 4f,
+                MathF.PI / 2f,
+                3f * MathF.PI / 4f,
+                5f * MathF.PI / 6f,
+                MathF.PI
         ];
 
         public static readonly float[] DefaultPartWidths =
         [
-                9f, 4f, 11f, 8f,
-                4f, 4f, 4f, 5f, 4f, 4f,
-                4f, 4f, 4f, 5f, 4f, 4f
+                9f,
+                4f,
+                11f,
+                8f,
+                4f,
+                4f,
+                4f,
+                5f,
+                4f,
+                4f,
+                4f,
+                4f,
+                4f,
+                5f,
+                4f,
+                4f
         ];
 
         public static void Draw(
