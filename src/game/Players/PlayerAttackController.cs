@@ -43,7 +43,7 @@ public sealed class PlayerAttackController
                 return GetStep(motion.FacingAngle);
         }
 
-        public static PlayerAttackId SelectOpener(EntityInputComponent input, PlayerLocomotion motion, bool grounded)
+        public PlayerAttackId SelectOpener(EntityInputComponent input, PlayerLocomotion motion, bool grounded)
         {
                 if (!grounded)
                         return PlayerAttackId.AirSlam;
@@ -58,15 +58,15 @@ public sealed class PlayerAttackController
                 return PlayerAttackId.Slash1;
         }
 
-        public static bool DoubleTapped(EntityInputComponent input, InputDirection8 direction)
+        public bool DoubleTapped(EntityInputComponent input, InputDirection8 direction)
         {
                 int last = FindTap(input, direction, input.HistoryCount - 1);
-                if (last < 0 || !input.IsRecordWithinBuffer(input.GetHistoryRecord(last), CommandTriggerWindowSeconds))
+                if (last < 0 || !input.IsRecordWithinBuffer(input.GetHistoryRecord(last), Catalog.CommandTriggerWindowSeconds))
                         return false;
 
                 float tapTime = input.GetHistoryRecord(last).Time;
                 int first = FindTap(input, direction, last - 1);
-                float earliest = tapTime - DoubleTapWindowSeconds - EntityInputComponent.BufferTimeEpsilon;
+                float earliest = tapTime - Catalog.DoubleTapWindowSeconds - EntityInputComponent.BufferTimeEpsilon;
                 return first >= 0 && input.IsRecordWithinWindow(input.GetHistoryRecord(first), earliest);
         }
 
@@ -157,7 +157,7 @@ public sealed class PlayerAttackController
                         if (edge.From != Move.Id || edge.Window != window)
                                 continue;
 
-                        if (!input.TryFindBufferedPress(edge.Trigger, ComboBufferSeconds, out var match)
+                        if (!input.TryFindBufferedPress(edge.Trigger, Catalog.ComboBufferSeconds, out var match)
                                 || match.ConsumedSequenceId <= _recoveryStartSequenceId)
                         {
                                 continue;
@@ -201,14 +201,14 @@ public sealed class PlayerAttackController
                 Phase switch
                 {
                         PlayerAttackPhase.Startup => Interpolate(_startPose, Move.Windup, SmoothStep(PhaseElapsed / Move.StartupSeconds)),
-                        PlayerAttackPhase.Active or PlayerAttackPhase.AirFall => Swing(Move, MathF.Min(1f, PhaseElapsed / Move.ActiveSeconds)),
+                        PlayerAttackPhase.Active or PlayerAttackPhase.AirFall => Swing(Move, MathF.Min(1f, PhaseElapsed / Move.ActiveSeconds), Catalog.CrossStrokeFraction),
                         PlayerAttackPhase.Recovery or PlayerAttackPhase.ImpactRecovery => RecoverPose(),
                         _ => default
                 };
 
         public PlayerPoseKey RecoverPose()
         {
-                var end = Swing(Move, 1f);
+                var end = Swing(Move, 1f, Catalog.CrossStrokeFraction);
                 end = end with { TorsoYaw = MathHelper.WrapAngle(end.TorsoYaw) };
                 return Interpolate(end, Rest, SmoothStep(PhaseElapsed / Move.RecoverySeconds));
         }

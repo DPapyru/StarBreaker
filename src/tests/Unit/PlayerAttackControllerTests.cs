@@ -146,7 +146,7 @@ public sealed class PlayerAttackControllerTests
                         Assert.False(_motion.IsSprinting);
                         if (!back)
                         {
-                                Assert.True(Vector2.Dot(step.Velocity, forward) > PlayerLocomotion.SprintSpeed);
+                                Assert.True(Vector2.Dot(step.Velocity, forward) > PlayerLocomotion.DefaultSprintSpeed);
                                 Assert.Equal(Vector2.Zero, Step(dt: _attack.Move.StartupSeconds).Velocity);
                         }
                         Recover();
@@ -173,7 +173,7 @@ public sealed class PlayerAttackControllerTests
         {
                 Step(move: -Vector2.UnitY);
                 Step();
-                Step(move: -Vector2.UnitY, dt: PlayerLocomotion.TurnDelaySeconds + Dt);
+                Step(move: -Vector2.UnitY, dt: PlayerLocomotion.DefaultTurnDelaySeconds + Dt);
                 Assert.True(_motion.IsTurning);
                 Step(Attack, -Vector2.UnitY);
                 Assert.Equal(Slash1, _attack.Move.Id);

@@ -711,7 +711,7 @@ public sealed partial class HeadlessFrameIntegrationTests : IDisposable
                 Assert.Equal(MathHelper.PiOver2, motion.FacingAngle);
                 Assert.Equal(motion.FacingAngle, pose.Bones[(int)PlayerPart.UpperBody].FacingRadians);
                 StepRepeated(ref tickId, fps / 10, dt, CreateMouse(), Keys.D);
-                Assert.Equal(PlayerLocomotion.WalkSpeed, motion.Velocity.X);
+                Assert.Equal(PlayerLocomotion.DefaultWalkSpeed, motion.Velocity.X);
                 Assert.Equal(motion.FacingAngle, pose.Bones[(int)PlayerPart.UpperBody].FacingRadians);
                 Assert.NotEqual(
                         PlayerRenderer.FacingColor(PlayerPart.LeftHand, pose.Bones[(int)PlayerPart.LeftHand].FacingRadians),

@@ -52,7 +52,7 @@ public sealed class PlayerCombatPoseTests
                         Assert.True(pose.Weapon.Active);
                         Assert.Equal(pose.Bones[(int)PlayerPart.RightHand].End, pose.Weapon.Start);
                         Vector3 blade = pose.Weapon.End - pose.Weapon.Start;
-                        Assert.Equal(BladeLength, blade.Length(), 4);
+                        Assert.Equal(DefaultBladeLength, blade.Length(), 4);
                         changed |= blade.Z > 0f || blade.X != 0f;
                         grounded |= step.VerticalVelocity.HasValue;
                 }
@@ -74,8 +74,8 @@ public sealed class PlayerCombatPoseTests
                         return pose.Weapon.End;
                 }
 
-                Vector3 first = Tip(CrossStrokeFraction) - Tip(0f);
-                Vector3 second = Tip(1f) - Tip(1f - CrossStrokeFraction);
+                Vector3 first = Tip(DefaultCrossStrokeFraction) - Tip(0f);
+                Vector3 second = Tip(1f) - Tip(1f - DefaultCrossStrokeFraction);
                 Assert.True(first.Z < 0f && second.Z < 0f);
                 Assert.True(first.Y * second.Y < 0f);
         }

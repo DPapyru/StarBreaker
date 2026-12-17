@@ -43,7 +43,7 @@ public sealed partial class HeadlessFrameIntegrationTests
                 Assert.Equal(PlayerAttackId.DashCrossSlash, attack.Move.Id);
                 Assert.False(input.HasBufferedPress(EntityActionIntent.Attack));
                 Assert.False(motion.IsSprinting);
-                Assert.True(player.Position.X > before.X + PlayerLocomotion.SprintSpeed * dt);
+                Assert.True(player.Position.X > before.X + PlayerLocomotion.DefaultSprintSpeed * dt);
                 StepRepeated(ref tick, fps / 5, dt, CreateMouse(), Keys.A);
                 Assert.Equal(PlayerAttackPhase.Active, attack.Phase);
                 Assert.Equal(0f, motion.FacingAngle);
