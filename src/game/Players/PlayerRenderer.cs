@@ -8,28 +8,79 @@ namespace StarBreaker.Players;
 
 public static class PlayerRenderer
 {
+        public static readonly float DefaultViewportHeightRatio = 0.25f;
+        public static readonly float DefaultWeaponWidth = 2f;
+        public static readonly Color DefaultWeaponColor = Color.Gold;
         public static readonly PlayerPart[] FrontOrder = Enum.GetValues<PlayerPart>();
+        public static readonly float[] FacingHueAngles =
+        [
+                0f,
+                MathF.PI / 6f,
+                MathF.PI / 4f,
+                MathF.PI / 2f,
+                3f * MathF.PI / 4f,
+                5f * MathF.PI / 6f,
+                MathF.PI
+        ];
 
-        public static void Draw(SpriteBatch batch, Texture2D pixel, Vector2 foot, ReadOnlySpan<PlayerBone> bones)
+        public static readonly float[] DefaultPartWidths =
+        [
+                9f,
+                4f,
+                11f,
+                8f,
+                4f,
+                4f,
+                4f,
+                5f,
+                4f,
+                4f,
+                4f,
+                4f,
+                4f,
+                5f,
+                4f,
+                4f
+        ];
+
+        public static void Draw(
+                SpriteBatch batch,
+                Texture2D pixel,
+                Vector2 foot,
+                ReadOnlySpan<PlayerBone> bones,
+                float? standingHeight = null
+        )
         {
-                float scale = StandingScale(batch.GraphicsDevice.Viewport.Height);
+                float scale = StandingScale(batch.GraphicsDevice.Viewport.Height, standingHeight);
                 foreach (PlayerPart part in DrawOrder(bones))
                 {
                         PlayerBone bone = bones[(int)part];
                         var (center, length, rotation) = Project(foot, bone.Start, bone.End, scale);
-                        float width = bone.Part switch
-                        {
-                                PlayerPart.Head => 9f,
-                                PlayerPart.UpperBody => 11f,
-                                PlayerPart.LowerBody => 8f,
-                                PlayerPart.LeftThigh or PlayerPart.RightThigh => 5f,
-                                _ => 4f,
-                        };
+                        float width = DefaultPartWidths[(int)bone.Part];
                         batch.Draw(
                                 pixel, center, null, FacingColor(bone.Part, bone.FacingRadians), rotation,
                                 new Vector2(0.5f), new Vector2(MathF.Max(1f, length), width * scale), SpriteEffects.None, 0f
                         );
                 }
+        }
+
+        public static void DrawWeapon(
+                SpriteBatch batch,
+                Texture2D pixel,
+                Vector2 foot,
+                PlayerWeaponSegment weapon,
+                float? standingHeight = null
+        )
+        {
+                if (!weapon.Active)
+                        return;
+
+                float scale = StandingScale(batch.GraphicsDevice.Viewport.Height, standingHeight);
+                var (center, length, rotation) = Project(foot, weapon.Start, weapon.End, scale);
+                batch.Draw(
+                        pixel, center, null, DefaultWeaponColor, rotation,
+                        new Vector2(0.5f), new Vector2(MathF.Max(1f, length), DefaultWeaponWidth * scale), SpriteEffects.None, 0f
+                );
         }
 
         public static ReadOnlySpan<PlayerPart> DrawOrder(ReadOnlySpan<PlayerBone> bones)
@@ -83,7 +134,8 @@ public static class PlayerRenderer
         public static Vector2 ProjectFoot(Vector2 position, float footZ, int elevationStep, Vector2 camera) =>
                 position - camera - new Vector2(0f, footZ * elevationStep);
 
-        public static float StandingScale(int viewportHeight) => viewportHeight * 0.25f / PlayerPose.StandingHeight;
+        public static float StandingScale(int viewportHeight, float? standingHeight = null) =>
+                viewportHeight * DefaultViewportHeightRatio / (standingHeight ?? PlayerPoseProfile.Default.StandingHeight);
 
         public static (Vector2 Center, float Length, float Rotation) Project(Vector2 foot, Vector3 start, Vector3 end, float scale = 1f)
         {
@@ -95,7 +147,7 @@ public static class PlayerRenderer
 
         public static Color FacingColor(PlayerPart part, float radians)
         {
-                ReadOnlySpan<float> angles = [0f, MathF.PI / 6f, MathF.PI / 4f, MathF.PI / 2f, 3f * MathF.PI / 4f, 5f * MathF.PI / 6f, MathF.PI];
+                ReadOnlySpan<float> angles = FacingHueAngles;
                 radians = MathF.Abs(MathHelper.WrapAngle(radians));
                 int slot = 0;
                 while (slot + 1 < angles.Length && radians > (angles[slot] + angles[slot + 1]) * 0.5f)

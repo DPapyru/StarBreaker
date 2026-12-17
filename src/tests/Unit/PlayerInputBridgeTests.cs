@@ -381,7 +381,7 @@ public sealed class PlayerInputBridgeTests : IDisposable
                 player.Hold(1, Keys.W);
                 Assert.True(player.Motion.IsBackpedaling);
                 Assert.False(player.Motion.IsTurning);
-                Assert.Equal(-Vector2.UnitY * PlayerLocomotion.WalkSpeed, player.Motion.Velocity);
+                Assert.Equal(-Vector2.UnitY * PlayerLocomotion.DefaultWalkSpeed, player.Motion.Velocity);
                 Assert.Equal(MathHelper.PiOver2, player.Motion.FacingAngle);
 
                 var jumper = new Player(fps);
@@ -411,12 +411,12 @@ public sealed class PlayerInputBridgeTests : IDisposable
                 }
 
                 player.Hold(2, right);
-                Assert.Equal(Vector2.UnitX * PlayerLocomotion.WalkSpeed, player.Motion.Velocity);
+                Assert.Equal(Vector2.UnitX * PlayerLocomotion.DefaultWalkSpeed, player.Motion.Velocity);
                 player.Hold(1);
                 Assert.Equal(Vector2.Zero, player.Motion.Velocity);
                 player.Hold(1, right);
                 Assert.True(player.Motion.IsSprinting);
-                Assert.True(player.Motion.Velocity.X > PlayerLocomotion.WalkSpeed);
+                Assert.True(player.Motion.Velocity.X > PlayerLocomotion.DefaultWalkSpeed);
                 player.Hold(15, right);
                 Assert.True(player.Motion.IsSprinting);
                 player.Hold(1);
@@ -444,14 +444,14 @@ public sealed class PlayerInputBridgeTests : IDisposable
                 player.Hold(3, keys);
                 Assert.True(motion.IsTurning);
                 Assert.Equal(MathF.PI / 2, MathF.Abs(motion.FacingAngle), 5);
-                Assert.Equal(PlayerLocomotion.WalkSpeed, motion.Velocity.Length(), 4);
+                Assert.Equal(PlayerLocomotion.DefaultWalkSpeed, motion.Velocity.Length(), 4);
                 Assert.False(motion.IsSprinting);
                 player.Hold(3, keys);
                 Assert.False(motion.IsTurning);
                 Assert.False(motion.IsBackpedaling);
                 Assert.Equal(-1, motion.FacingX);
                 Assert.True(motion.IsSprinting);
-                Assert.True(motion.Velocity.Length() > PlayerLocomotion.WalkSpeed);
+                Assert.True(motion.Velocity.Length() > PlayerLocomotion.DefaultWalkSpeed);
         }
 
         private static void VerifyReleaseCancelsSprint(int fps)
@@ -465,7 +465,7 @@ public sealed class PlayerInputBridgeTests : IDisposable
                 Assert.Equal(Vector2.Zero, player.Motion.Velocity);
                 Assert.False(player.Motion.IsSprinting);
                 player.Hold(15, Keys.A);
-                Assert.Equal(-PlayerLocomotion.WalkSpeed, player.Motion.Velocity.X);
+                Assert.Equal(-PlayerLocomotion.DefaultWalkSpeed, player.Motion.Velocity.X);
         }
 
         private static void VerifySprintPreservesCommand(int fps)

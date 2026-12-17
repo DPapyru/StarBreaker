@@ -23,6 +23,14 @@ public static class InputDirectionHelper
                 return (InputDirection8)(step + 1);
         }
 
+        public static InputDirection8 FromAngle(float radians) => FromVector(new Vector2(MathF.Cos(radians), MathF.Sin(radians)));
+
+        public static InputDirection8 Opposite(InputDirection8 direction)
+        {
+                int step = ToStepIndex(direction);
+                return step < 0 ? InputDirection8.Neutral : (InputDirection8)(((step + 4) & 7) + 1);
+        }
+
         public static int ToStepIndex(InputDirection8 direction)
         {
                 int value = (int)direction;

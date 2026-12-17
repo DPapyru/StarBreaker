@@ -11,7 +11,7 @@ using Microsoft.CodeAnalysis.Text;
 
 namespace StarBreaker.Tools.SbLint;
 
-public static class RepoConventionRules
+public static partial class RepoConventionRules
 {
         public const int GameWarningLineLimit = 400;
         public const int ToolsWarningLineLimit = 500;
@@ -29,17 +29,20 @@ public static class RepoConventionRules
 
         public static IReadOnlyList<LintDiagnostic> CheckTree(SyntaxTree tree, string filePath)
         {
-                LintFileCategory category = LintRunner.ClassifyFilePath(filePath);
-                if (category == LintFileCategory.Tests)
-                        return Array.Empty<LintDiagnostic>();
-
                 SourceText text = tree.GetText();
                 SyntaxNode root = tree.GetRoot();
                 var diagnostics = new List<LintDiagnostic>();
+                LintFileCategory category = LintRunner.ClassifyFilePath(filePath);
+                if (category == LintFileCategory.Tests)
+                {
+                        CheckTestXmlComments(text, root, filePath, diagnostics);
+                        return diagnostics;
+                }
 
                 CheckFileLineCount(text, filePath, category, diagnostics);
                 CheckComments(text, root, filePath, diagnostics);
                 CheckPublicAccessibility(text, root, filePath, diagnostics);
+                CheckReadOnlyPropertySetterMethods(text, root, filePath, diagnostics);
 
                 return diagnostics;
         }

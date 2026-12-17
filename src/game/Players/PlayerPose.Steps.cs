@@ -7,9 +7,8 @@ namespace StarBreaker.Players;
 
 public sealed partial class PlayerPose
 {
-        public const float HipOffset = 3f;
-        public Vector3 _left = Vector3.UnitX * HipOffset;
-        public Vector3 _right = -Vector3.UnitX * HipOffset;
+        public Vector3 _left;
+        public Vector3 _right;
         public bool _leftSwing = true;
         public float _phase;
         public Vector3 _takeoff;
@@ -21,12 +20,12 @@ public sealed partial class PlayerPose
                 {
                         _airborne = !grounded;
                         _phase = 0f;
-                        _left = lateral * HipOffset;
+                        _left = lateral * Profile.HipOffset;
                         _right = -_left;
                         if (!grounded)
                         {
-                                _left += forward * 5f + Vector3.UnitZ * 6f;
-                                _right += -forward * 5f + Vector3.UnitZ * 3f;
+                                _left += forward * Profile.AirFrontFootForward + Vector3.UnitZ * Profile.AirFrontFootLift;
+                                _right += -forward * Profile.AirFrontFootForward + Vector3.UnitZ * Profile.AirBackFootLift;
                         }
                         return;
                 }
@@ -34,12 +33,12 @@ public sealed partial class PlayerPose
                 float distance = displacement.Length();
                 if (distance == 0f)
                 {
-                        SettleFoot(dt);
+                        SettleIdleFeet(lateral, dt);
                         return;
                 }
 
                 Vector3 direction = new(displacement / distance, 0f);
-                float stride = sprinting ? 24f : 16f;
+                float stride = sprinting ? Profile.SprintStride : Profile.WalkStride;
                 while (distance > 0f)
                 {
                         float travel = MathF.Min(distance, stride * (1f - _phase));
@@ -48,15 +47,35 @@ public sealed partial class PlayerPose
                 }
         }
 
-        public void SettleFoot(float dt)
+        public void SettleIdleFeet(Vector3 lateral, float dt)
         {
-                if (_phase == 0f)
+                if (_phase > 0f)
+                {
+                        ref Vector3 foot = ref (_leftSwing ? ref _left : ref _right);
+                        foot.Z = MathF.Max(0f, foot.Z - Profile.FootSettleSpeed * dt);
+                        if (foot.Z == 0f)
+                                FinishStep();
+
+                        return;
+                }
+
+                float maxStep = Profile.IdleRecenterSpeed * dt;
+                if (maxStep <= 0f)
                         return;
 
-                ref Vector3 foot = ref (_leftSwing ? ref _left : ref _right);
-                foot.Z = MathF.Max(0f, foot.Z - 60f * dt);
-                if (foot.Z == 0f)
-                        FinishStep();
+                Vector3 leftNeutral = lateral * Profile.HipOffset;
+                _left = MoveTowards(_left, leftNeutral, maxStep);
+                _right = MoveTowards(_right, -leftNeutral, maxStep);
+        }
+
+        public static Vector3 MoveTowards(Vector3 current, Vector3 target, float maxDelta)
+        {
+                Vector3 delta = target - current;
+                float distanceSquared = delta.LengthSquared();
+                if (distanceSquared <= maxDelta * maxDelta || distanceSquared <= 1e-8f)
+                        return target;
+
+                return current + delta * (maxDelta / MathF.Sqrt(distanceSquared));
         }
 
         public void AdvanceFoot(Vector3 direction, Vector3 lateral, float stride, float travel)
@@ -70,9 +89,9 @@ public sealed partial class PlayerPose
                 planted -= movement;
                 _takeoff -= movement;
                 _phase += travel / stride;
-                Vector3 offset = lateral * (_leftSwing ? HipOffset : -HipOffset);
+                Vector3 offset = lateral * (_leftSwing ? Profile.HipOffset : -Profile.HipOffset);
                 Vector3 target = offset + direction * (stride * 0.5f);
-                if (_phase >= 0.99999f || (planted + offset).LengthSquared() >= 24f * 24f)
+                if (_phase >= 0.99999f || (planted + offset).LengthSquared() >= Profile.MaxFootSpan * Profile.MaxFootSpan)
                 {
                         swing = target;
                         FinishStep();

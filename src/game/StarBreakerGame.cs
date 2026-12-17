@@ -2,27 +2,34 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using StarBreaker.Assets;
 using StarBreaker.Entities;
-using StarBreaker.Entities.Components;
 using StarBreaker.Input;
-using StarBreaker.Players;
 using StarBreaker.States;
 using StarBreaker.Tiles;
 using StarBreaker.UI;
 
 namespace StarBreaker;
 
-public sealed class StarBreakerGame : Game
+public sealed partial class StarBreakerGame : Game
 {
-        public const string PlayerTypeId = "player";
-        public const int DemoTileSize = 16;
-        public const int DemoElevationStep = 12;
+        public const string DefaultWindowTitle = "StarBreaker";
         public const string GlobalPixelAssetKey = "ui/pixel";
         public const string GlobalFontAssetKey = "ui/font";
+
+        public static readonly EntityTypeId PlayerTypeId = EntityTypeId.Player;
+        public static readonly int DemoTileSize = 16;
+        public static readonly int DemoElevationStep = 12;
+        public static readonly Vector2 DemoPlayerSpawnTile = new(8.5f, 14.5f);
+        public static readonly Rectangle DemoUiOuterPanelBounds = new(16, 16, 264, 132);
+        public static readonly Rectangle DemoUiInnerPanelBounds = new(8, 8, 248, 116);
+        public static readonly Rectangle DemoUiButtonBounds = new(12, 12, 64, 32);
+        public static readonly Rectangle DemoUiProgressBarBounds = new(88, 20, 148, 16);
+        public static readonly Rectangle DemoUiInputFieldBounds = new(12, 60, 224, 36);
 
         public GraphicsDeviceManager _graphics;
         public SpriteBatch _spriteBatch = null!;
@@ -39,7 +46,9 @@ public sealed class StarBreakerGame : Game
         public Entity? _player;
         public Vector2 _cameraPos;
         public string _inputText = string.Empty;
-        public string _lastTitle = "StarBreaker";
+        public string _lastTitle = DefaultWindowTitle;
+        public string _lastTitleInputText = string.Empty;
+        public string _lastTitleComposition = string.Empty;
         public long _tickId = 1;
         public bool _stepExecutedInTick;
 
@@ -131,12 +140,7 @@ public sealed class StarBreakerGame : Game
         {
                 GraphicsDevice.Clear(Color.Black);
                 _spriteBatch.Begin();
-                if (
-                        _stateManager.CurrentState == GameScreenState.InGame
-                        && _tileMap is TileMap tileMap
-                        && _ui is UiView ui
-                        && _drawDemoTile is TileDrawAction drawTile
-                )
+                if (TryGetInGameRenderContext(out TileMap? tileMap, out UiView? ui, out TileDrawAction? drawTile))
                 {
                         var worldViewport = new Rectangle(
                                 (int)_cameraPos.X,
@@ -153,6 +157,31 @@ public sealed class StarBreakerGame : Game
 
                 _spriteBatch.End();
                 base.Draw(gameTime);
+        }
+
+        public bool TryGetInGameRenderContext(
+                [NotNullWhen(true)] out TileMap? tileMap,
+                [NotNullWhen(true)] out UiView? ui,
+                [NotNullWhen(true)] out TileDrawAction? drawTile
+        )
+        {
+                if (
+                        _stateManager.CurrentState == GameScreenState.InGame
+                        && _tileMap is TileMap activeTileMap
+                        && _ui is UiView activeUi
+                        && _drawDemoTile is TileDrawAction activeDrawTile
+                )
+                {
+                        tileMap = activeTileMap;
+                        ui = activeUi;
+                        drawTile = activeDrawTile;
+                        return true;
+                }
+
+                tileMap = null;
+                ui = null;
+                drawTile = null;
+                return false;
         }
 
         public void ApplySettings()
@@ -208,28 +237,12 @@ public sealed class StarBreakerGame : Game
         {
                 EntitySystem.Initialize();
                 RegisterPlayer(_tileMap!, _settings, DrawPlayer);
-                _player = EntitySystem.Spawn(PlayerTypeId, new Vector2(8.5f, 14.5f) * DemoTileSize);
+                _player = EntitySystem.Spawn(PlayerTypeId, DemoPlayerSpawnTile * DemoTileSize);
                 UpdateCamera(_player.Position);
                 _ui = CreateDemoUi(_pixel, text => _inputText = text);
         }
 
         public static void FinalizeDemoLoading() => TileMap.ReleaseGcForLoading();
-
-        public static void RegisterPlayer(TileMap map, GameSettings settings, Action<Entity, SpriteBatch>? draw = null)
-        {
-                EntitySystem.SetBlueprint(
-                        PlayerTypeId,
-                        onSpawn: entity =>
-                        {
-                                entity.AddComponent(new EntityInputComponent());
-                                entity.AddComponent(new PlayerLocomotion());
-                                entity.AddComponent(new PlayerPhysics(entity, map));
-                                entity.AddComponent(new PlayerPose());
-                        },
-                        onUpdate: (entity, dt) => UpdatePlayer(entity, settings, dt),
-                        onDraw: draw
-                );
-        }
 
         public void OnEnterInGame() => ResetElapsedTime();
 
@@ -285,17 +298,6 @@ public sealed class StarBreakerGame : Game
                         UpdateCamera(player.Position);
         }
 
-        public static void UpdatePlayer(Entity entity, GameSettings settings, float dt)
-        {
-                var input = entity.GetComponent<EntityInputComponent>();
-                var motion = entity.GetComponent<PlayerLocomotion>();
-                var physics = entity.GetComponent<PlayerPhysics>();
-                motion.SampleAndUpdate(settings, input, dt);
-                Vector2 delta = physics.Update(motion.Velocity, input.IsPressed(EntityActionIntent.Jump), dt);
-                var pose = entity.GetComponent<PlayerPose>();
-                pose.Update(delta, motion.FacingAngle, motion.IsSprinting, physics.IsGrounded, dt);
-        }
-
         public void UpdateCamera(Vector2 targetPos)
         {
                 if (_tileMap is not TileMap tileMap)
@@ -313,13 +315,23 @@ public sealed class StarBreakerGame : Game
 
         public void SyncWindowTitle()
         {
-                var composition = InputSystem.CompositionText;
-                var title =
+                string composition = InputSystem.CompositionText;
+                if (
+                        string.Equals(_inputText, _lastTitleInputText, StringComparison.Ordinal)
+                        && string.Equals(composition, _lastTitleComposition, StringComparison.Ordinal)
+                )
+                {
+                        return;
+                }
+
+                _lastTitleInputText = _inputText;
+                _lastTitleComposition = composition;
+                string title =
                         _inputText.Length == 0 && composition.Length == 0
-                                ? "StarBreaker"
+                                ? DefaultWindowTitle
                                 : composition.Length > 0
-                                        ? $"StarBreaker | {_inputText}[{composition}]"
-                                        : $"StarBreaker | {_inputText}";
+                                        ? $"{DefaultWindowTitle} | {_inputText}[{composition}]"
+                                        : $"{DefaultWindowTitle} | {_inputText}";
 
                 if (title != _lastTitle)
                 {
@@ -328,111 +340,34 @@ public sealed class StarBreakerGame : Game
                 }
         }
 
-        public static void PopulateDemoTileMap(TileMap map)
-        {
-                for (int y = 0; y < map.Height; ++y)
-                {
-                        int localY = y % 24;
-                        Span<Tile> row = map.GetRowSpan(y);
-                        for (int x = 0; x < row.Length; ++x)
-                        {
-                                int localX = x % 40;
-                                ref Tile tile = ref row[x];
-                                if (IsInBox(localX, localY, 22, 30, 6, 10))
-                                {
-                                        tile.Id = 3;
-                                        tile.Z = 4;
-                                }
-                                else if (IsInBox(localX, localY, 18, 34, 4, 14))
-                                {
-                                        tile.Id = 2;
-                                        tile.Z = 2;
-                                }
-                                else if (IsInBox(localX, localY, 12, 17, 10, 14))
-                                {
-                                        tile.Id = 2;
-                                        tile.Z = 1;
-                                }
-                                else
-                                {
-                                        tile.Id = 1;
-                                        tile.Z = 0;
-                                }
-                        }
-                }
-
-                map.RefreshMaxZ();
-        }
-
-        public static bool IsInBox(int x, int y, int minX, int maxX, int minY, int maxY) =>
-                x >= minX && x <= maxX && y >= minY && y <= maxY;
-
-        public static Color GetDemoTileColor(int tileId, bool alt)
-        {
-                if (tileId == 3)
-                        return alt ? new Color(164, 174, 186) : new Color(154, 164, 176);
-
-                if (tileId == 2)
-                        return alt ? new Color(136, 146, 158) : new Color(128, 138, 150);
-
-                return alt ? new Color(108, 122, 134) : new Color(100, 114, 126);
-        }
-
-        public void DrawDemoTile(int x, int y, in Tile tile, Rectangle destination, SpriteBatch spriteBatch)
-        {
-                if (_tileMap is not TileMap tileMap)
-                        return;
-
-                if (tile.Z > 0)
-                {
-                        var cliffBounds = new Rectangle(
-                                destination.X,
-                                destination.Bottom,
-                                destination.Width,
-                                tile.Z * tileMap.ElevationStep
-                        );
-                        spriteBatch.Draw(_pixel, cliffBounds, new Color(74, 82, 92));
-                }
-
-                bool alt = ((x + y) & 1) == 0;
-                spriteBatch.Draw(_pixel, destination, GetDemoTileColor(tile.Id, alt));
-        }
-
-        public void DrawPlayer(Entity entity, SpriteBatch spriteBatch)
-        {
-                var physics = entity.GetComponent<PlayerPhysics>();
-                Vector2 foot = PlayerRenderer.ProjectFoot(entity.Position, physics.FootZ, _tileMap!.ElevationStep, _cameraPos);
-                PlayerRenderer.Draw(spriteBatch, _pixel, foot, entity.GetComponent<PlayerPose>().Bones);
-        }
-
         public static UiView CreateDemoUi(Texture2D pixel, Action<string>? onTextChanged = null)
         {
                 var progress = 0;
                 return new UiView(
                         UiControls.Panel(
                                 pixel,
-                                new Rectangle(16, 16, 264, 132),
+                                DemoUiOuterPanelBounds,
                                 Color.DarkSlateGray,
                                 UiControls.Panel(
                                         pixel,
-                                        new Rectangle(8, 8, 248, 116),
+                                        DemoUiInnerPanelBounds,
                                         Color.DarkSlateBlue,
                                         UiControls.Button(
                                                 pixel,
-                                                new Rectangle(12, 12, 64, 32),
+                                                DemoUiButtonBounds,
                                                 Color.SteelBlue,
                                                 () => progress = (progress + 1) % 5
                                         ),
                                         UiControls.ProgressBar(
                                                 pixel,
-                                                new Rectangle(88, 20, 148, 16),
+                                                DemoUiProgressBarBounds,
                                                 Color.MidnightBlue,
                                                 Color.MediumSeaGreen,
                                                 () => progress / 4f
                                         ),
                                         UiControls.InputField(
                                                 pixel,
-                                                new Rectangle(12, 60, 224, 36),
+                                                DemoUiInputFieldBounds,
                                                 onTextChanged
                                         )
                                 )

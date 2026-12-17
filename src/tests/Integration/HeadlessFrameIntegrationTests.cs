@@ -21,7 +21,7 @@ namespace StarBreaker.Tests.Integration;
 /// 验证 UI、输入、TileMap、实体与组件在无头帧循环中协同工作的集成测试。
 /// </summary>
 [Collection("StaticSystems")]
-public sealed class HeadlessFrameIntegrationTests : IDisposable
+public sealed partial class HeadlessFrameIntegrationTests : IDisposable
 {
         private static readonly Rectangle HeadlessViewport = new(0, 0, 800, 600);
         private static readonly RelativeInputDirection[] DoubleForwardBackCommand =
@@ -711,7 +711,7 @@ public sealed class HeadlessFrameIntegrationTests : IDisposable
                 Assert.Equal(MathHelper.PiOver2, motion.FacingAngle);
                 Assert.Equal(motion.FacingAngle, pose.Bones[(int)PlayerPart.UpperBody].FacingRadians);
                 StepRepeated(ref tickId, fps / 10, dt, CreateMouse(), Keys.D);
-                Assert.Equal(PlayerLocomotion.WalkSpeed, motion.Velocity.X);
+                Assert.Equal(PlayerLocomotion.DefaultWalkSpeed, motion.Velocity.X);
                 Assert.Equal(motion.FacingAngle, pose.Bones[(int)PlayerPart.UpperBody].FacingRadians);
                 Assert.NotEqual(
                         PlayerRenderer.FacingColor(PlayerPart.LeftHand, pose.Bones[(int)PlayerPart.LeftHand].FacingRadians),
@@ -720,10 +720,10 @@ public sealed class HeadlessFrameIntegrationTests : IDisposable
                 StepRepeated(ref tickId, fps / 30, dt, CreateMouse());
                 StepRepeated(ref tickId, fps / 10, dt, CreateMouse(), Keys.D);
                 Assert.True(motion.IsSprinting);
-                StepTick(ref tickId, dt, CreateMouse(left: ButtonState.Pressed), Keys.A);
+                StepTick(ref tickId, dt, CreateMouse(), Keys.A);
                 Assert.True(motion.IsBackpedaling);
                 var input = player.GetComponent<EntityInputComponent>();
-                Assert.True(input.MatchesSequence(DoubleForwardBackCommand, 0.5f, EntityActionIntent.Attack).Matched);
+                Assert.True(input.MatchesSequence(DoubleForwardBackCommand, 0.5f).Matched);
                 StepRepeated(ref tickId, fps / 2, dt, CreateMouse());
                 StepRepeated(ref tickId, fps, dt, CreateMouse(), Keys.D);
                 Assert.Equal(188f, player.Position.X);
