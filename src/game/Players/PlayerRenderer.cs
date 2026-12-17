@@ -32,6 +32,19 @@ public static class PlayerRenderer
                 }
         }
 
+        public static void DrawWeapon(SpriteBatch batch, Texture2D pixel, Vector2 foot, PlayerWeaponSegment weapon)
+        {
+                if (!weapon.Active)
+                        return;
+
+                float scale = StandingScale(batch.GraphicsDevice.Viewport.Height);
+                var (center, length, rotation) = Project(foot, weapon.Start, weapon.End, scale);
+                batch.Draw(
+                        pixel, center, null, Color.Gold, rotation,
+                        new Vector2(0.5f), new Vector2(MathF.Max(1f, length), 2f * scale), SpriteEffects.None, 0f
+                );
+        }
+
         public static ReadOnlySpan<PlayerPart> DrawOrder(ReadOnlySpan<PlayerBone> bones)
         {
                 float depth = bones[(int)PlayerPart.LeftUpperArm].Start.Y - bones[(int)PlayerPart.RightUpperArm].Start.Y;

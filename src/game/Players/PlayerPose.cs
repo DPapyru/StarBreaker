@@ -23,12 +23,16 @@ public sealed partial class PlayerPose
         public const float HeadHeight = 9f;
         public const float StandingHeight = HipHeight + LowerBodyHeight + UpperBodyHeight + NeckHeight + HeadHeight;
         public const float LegSegment = 16f;
+        public const float ShoulderOffset = 6f;
         public readonly PlayerBone[] _bones = new PlayerBone[(int)PlayerPart.RightFoot + 1];
         public ReadOnlySpan<PlayerBone> Bones => _bones;
 
         public PlayerPose() => Update(Vector2.Zero, MathHelper.PiOver2, false, true, 0f);
 
-        public void Update(Vector2 displacement, float facingRadians, bool sprinting, bool grounded, float dt)
+        public void Update(Vector2 displacement, float facingRadians, bool sprinting, bool grounded, float dt) =>
+                Update(displacement, facingRadians, sprinting, grounded, dt, default);
+
+        public void Update(Vector2 displacement, float facingRadians, bool sprinting, bool grounded, float dt, PlayerAttackSample attack)
         {
                 Vector3 forward = new(MathF.Cos(facingRadians), MathF.Sin(facingRadians), 0f);
                 Vector3 lateral = new(forward.Y, -forward.X, 0f);
@@ -36,18 +40,29 @@ public sealed partial class PlayerPose
 
                 Vector3 offset = lateral * HipOffset;
                 float height = MathF.Min(HipHeight, MathF.Min(HipLimit(_left - offset), HipLimit(_right + offset)));
-                Vector3 pelvis = Vector3.UnitZ * height;
+                float yaw = facingRadians + attack.Pose.TorsoYaw;
+                Vector3 torsoForward = new(MathF.Cos(yaw), MathF.Sin(yaw), 0f);
+                float lean = attack.Pose.TorsoLean;
+                Vector3 spine = Vector3.UnitZ * MathF.Cos(lean) + torsoForward * MathF.Sin(lean);
+                Vector3 pelvis = Vector3.UnitZ * (height - attack.Pose.PelvisDrop);
                 Vector3 waist = pelvis + Vector3.UnitZ * LowerBodyHeight;
-                Vector3 chest = waist + Vector3.UnitZ * UpperBodyHeight;
+                Vector3 chest = waist + spine * UpperBodyHeight;
                 Vector3 chin = chest + Vector3.UnitZ * NeckHeight;
                 Set(PlayerPart.LowerBody, pelvis, waist, facingRadians);
-                Set(PlayerPart.UpperBody, waist, chest, facingRadians);
-                Set(PlayerPart.Neck, chest, chin, facingRadians);
-                Set(PlayerPart.Head, chin, chin + Vector3.UnitZ * HeadHeight, facingRadians);
+                Set(PlayerPart.UpperBody, waist, chest, yaw);
+                Set(PlayerPart.Neck, chest, chin, yaw);
+                Set(PlayerPart.Head, chin, chin + Vector3.UnitZ * HeadHeight, yaw);
 
-                float swing = (_right.Z - _left.Z) / 6f;
-                SetArm(PlayerPart.LeftUpperArm, chest, lateral, forward, swing, facingRadians);
-                SetArm(PlayerPart.RightUpperArm, chest, -lateral, forward, -swing, facingRadians);
+                if (attack.Phase == PlayerAttackPhase.None)
+                {
+                        Weapon = default;
+                        float swing = (_right.Z - _left.Z) / 6f;
+                        SetArm(PlayerPart.LeftUpperArm, chest, lateral, forward, swing, facingRadians);
+                        SetArm(PlayerPart.RightUpperArm, chest, -lateral, forward, -swing, facingRadians);
+                }
+                else
+                        SetCombatArms(chest, torsoForward, yaw, attack);
+
                 SetLeg(PlayerPart.LeftThigh, pelvis + offset, _left, forward, facingRadians);
                 SetLeg(PlayerPart.RightThigh, pelvis - offset, _right, forward, facingRadians);
         }
@@ -57,11 +72,16 @@ public sealed partial class PlayerPose
 
         public void SetArm(PlayerPart arm, Vector3 chest, Vector3 side, Vector3 forward, float swing, float facing)
         {
-                Vector3 shoulder = chest + side * 6f;
+                Vector3 shoulder = chest + side * ShoulderOffset;
                 Vector3 hand = chest + side * 8f + forward * (2f + swing * 9f) - Vector3.UnitZ * 15f;
                 float angle = facing + swing * MathHelper.PiOver4;
+                SolveArm(arm, shoulder, hand, forward, facing - swing * 0.4f, angle);
+        }
+
+        public void SolveArm(PlayerPart arm, Vector3 shoulder, Vector3 hand, Vector3 forward, float facing, float angle)
+        {
                 var (elbow, wrist) = SolveLimb(shoulder, hand, -forward, 9f);
-                Set(arm, shoulder, elbow, facing - swing * 0.4f);
+                Set(arm, shoulder, elbow, facing);
                 Set(arm + 1, elbow, wrist, angle);
                 Set(arm + 2, wrist, wrist - Vector3.UnitZ * 4f, angle);
         }
