@@ -141,7 +141,7 @@ public sealed class EntitySystemTests
                 Assert.Throws<InvalidOperationException>(() => entity.AddComponent(new TestTagComponent { Value = 20 }));
 
                 var replacement = new TestTagComponent { Value = 42 };
-                entity.SetComponent(replacement);
+                entity.AddOrReplaceComponent(replacement);
                 Assert.True(entity.TryGetComponent(out TestTagComponent? current));
                 Assert.Equal(42, current.Value);
 

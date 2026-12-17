@@ -55,7 +55,7 @@ public sealed class PlayerLocomotion
         public void SampleAndUpdate(GameSettings settings, EntityInputComponent input, float dt)
         {
                 ArgumentNullException.ThrowIfNull(input);
-                input.SetFacingX(FacingX);
+                input.FacingX = FacingX;
                 PlayerInputBridge.SampleInto(settings, input, dt, lockFacing: true);
                 Update(input, dt);
         }
@@ -75,7 +75,7 @@ public sealed class PlayerLocomotion
 
                 IsSprinting = _sprintRequested && !IsBackpedaling;
                 Velocity = move * (IsSprinting ? SprintSpeed : WalkSpeed);
-                input.SetFacingX(FacingX);
+                input.FacingX = FacingX;
         }
 
         public void BeginDirection(EntityInputComponent input, Vector2 move)

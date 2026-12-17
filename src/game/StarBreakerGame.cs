@@ -16,7 +16,7 @@ namespace StarBreaker;
 
 public sealed partial class StarBreakerGame : Game
 {
-        public const string PlayerTypeId = "player";
+        public static readonly EntityTypeId PlayerTypeId = EntityTypeId.Player;
         public const int DemoTileSize = 16;
         public const int DemoElevationStep = 12;
         public const string GlobalPixelAssetKey = "ui/pixel";

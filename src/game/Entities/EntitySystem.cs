@@ -13,7 +13,7 @@ public static class EntitySystem
 {
         public const int DefaultCapacity = 500;
 
-        public static readonly Dictionary<string, EntityBlueprint> _blueprints = new(StringComparer.Ordinal);
+        public static readonly Dictionary<EntityTypeId, EntityBlueprint> _blueprints = new();
         public static Entity[] _pool = Array.Empty<Entity>();
         public static int[] _freeIndices = Array.Empty<int>();
         public static int _freeCount;
@@ -56,11 +56,11 @@ public static class EntitySystem
         {
                 ArgumentNullException.ThrowIfNull(blueprint);
                 if (!_blueprints.TryAdd(blueprint.TypeId, blueprint))
-                        throw new InvalidOperationException($"Entity blueprint '{blueprint.TypeId}' is already registered.");
+                        throw new InvalidOperationException($"Entity blueprint '{blueprint.TypeId.Value}' is already registered.");
         }
 
         public static EntityBlueprint RegisterBlueprint(
-                string typeId,
+                EntityTypeId typeId,
                 Action<Entity>? onSpawn = null,
                 Action<Entity, float>? onUpdate = null,
                 Action<Entity, SpriteBatch>? onDraw = null
@@ -71,38 +71,67 @@ public static class EntitySystem
                 return blueprint;
         }
 
-        public static void SetBlueprint(EntityBlueprint blueprint)
+        public static EntityBlueprint RegisterBlueprint(
+                string typeId,
+                Action<Entity>? onSpawn = null,
+                Action<Entity, float>? onUpdate = null,
+                Action<Entity, SpriteBatch>? onDraw = null
+        ) => RegisterBlueprint(EntityTypeCatalog.Register(typeId), onSpawn, onUpdate, onDraw);
+
+        public static void AddOrReplaceBlueprint(EntityBlueprint blueprint)
         {
                 ArgumentNullException.ThrowIfNull(blueprint);
                 _blueprints[blueprint.TypeId] = blueprint;
         }
 
-        public static EntityBlueprint SetBlueprint(
-                string typeId,
+        public static EntityBlueprint AddOrReplaceBlueprint(
+                EntityTypeId typeId,
                 Action<Entity>? onSpawn = null,
                 Action<Entity, float>? onUpdate = null,
                 Action<Entity, SpriteBatch>? onDraw = null
         )
         {
                 var blueprint = new EntityBlueprint(typeId, onSpawn, onUpdate, onDraw);
-                SetBlueprint(blueprint);
+                AddOrReplaceBlueprint(blueprint);
                 return blueprint;
         }
 
-        public static bool TryGetBlueprint(string typeId, [NotNullWhen(true)] out EntityBlueprint? blueprint) => _blueprints.TryGetValue(typeId, out blueprint);
+        public static EntityBlueprint AddOrReplaceBlueprint(
+                string typeId,
+                Action<Entity>? onSpawn = null,
+                Action<Entity, float>? onUpdate = null,
+                Action<Entity, SpriteBatch>? onDraw = null
+        ) => AddOrReplaceBlueprint(EntityTypeCatalog.Register(typeId), onSpawn, onUpdate, onDraw);
 
-        public static bool UnregisterBlueprint(string typeId) => _blueprints.Remove(typeId);
+        public static bool TryGetBlueprint(EntityTypeId typeId, [NotNullWhen(true)] out EntityBlueprint? blueprint) =>
+                _blueprints.TryGetValue(typeId, out blueprint);
+
+        public static bool TryGetBlueprint(string typeId, [NotNullWhen(true)] out EntityBlueprint? blueprint)
+        {
+                if (!EntityTypeCatalog.TryGetId(typeId, out EntityTypeId id))
+                {
+                        blueprint = null;
+                        return false;
+                }
+
+                return _blueprints.TryGetValue(id, out blueprint);
+        }
+
+        public static bool UnregisterBlueprint(EntityTypeId typeId) => _blueprints.Remove(typeId);
+
+        public static bool UnregisterBlueprint(string typeId) =>
+                EntityTypeCatalog.TryGetId(typeId, out EntityTypeId id) && _blueprints.Remove(id);
 
         public static void ClearBlueprints() => _blueprints.Clear();
 
         public static Entity Spawn(
-                string typeId,
+                EntityTypeId typeId,
                 Vector2 position = default,
                 Action<Entity>? configure = null
         )
         {
                 if (!_blueprints.TryGetValue(typeId, out EntityBlueprint? blueprint))
-                        throw new KeyNotFoundException($"Entity blueprint '{typeId}' is not registered.");
+                        throw new KeyNotFoundException($"Entity blueprint '{typeId.Value}' is not registered.");
 
                 if (_freeCount == 0)
                         throw new InvalidOperationException($"Entity pool capacity ({_pool.Length}) exceeded.");
@@ -110,8 +139,20 @@ public static class EntitySystem
                 return ActivateSlot(blueprint, position, configure);
         }
 
-        public static bool TrySpawn(
+        public static Entity Spawn(
                 string typeId,
+                Vector2 position = default,
+                Action<Entity>? configure = null
+        )
+        {
+                if (!EntityTypeCatalog.TryGetId(typeId, out EntityTypeId id))
+                        throw new KeyNotFoundException($"Entity blueprint '{typeId}' is not registered.");
+
+                return Spawn(id, position, configure);
+        }
+
+        public static bool TrySpawn(
+                EntityTypeId typeId,
                 [NotNullWhen(true)] out Entity? entity,
                 Vector2 position = default,
                 Action<Entity>? configure = null
@@ -125,6 +166,22 @@ public static class EntitySystem
 
                 entity = ActivateSlot(blueprint, position, configure);
                 return true;
+        }
+
+        public static bool TrySpawn(
+                string typeId,
+                [NotNullWhen(true)] out Entity? entity,
+                Vector2 position = default,
+                Action<Entity>? configure = null
+        )
+        {
+                if (!EntityTypeCatalog.TryGetId(typeId, out EntityTypeId id))
+                {
+                        entity = null;
+                        return false;
+                }
+
+                return TrySpawn(id, out entity, position, configure);
         }
 
         public static bool Despawn(Entity? entity)

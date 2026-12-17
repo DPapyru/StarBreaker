@@ -59,7 +59,7 @@ public sealed class EntityComponentsTests
 
                 input.BeginFrame();
                 input.SetMoveIntent(new Vector2(1f, 0f));
-                input.SetFacingX(-3);
+                input.FacingX = -3;
                 input.SetAction(EntityActionIntent.Attack2, true);
                 input.SetAction(EntityActionIntent.SpecialAttack, true);
                 input.SetAction(EntityActionIntent.Interact, true);

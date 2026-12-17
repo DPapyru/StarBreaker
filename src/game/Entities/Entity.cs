@@ -18,7 +18,7 @@ public partial class Entity
         public int SlotIndex;
         public int Generation;
         public long InstanceId;
-        public string TypeId = string.Empty;
+        public EntityTypeId TypeId;
         public bool Active;
         public bool PendingDespawn;
         public Vector2 Position;
@@ -31,7 +31,7 @@ public partial class Entity
         {
                 Active = false;
                 PendingDespawn = false;
-                TypeId = string.Empty;
+                TypeId = EntityTypeId.None;
                 Position = Vector2.Zero;
                 UpdateBehavior = null;
                 DrawBehavior = null;

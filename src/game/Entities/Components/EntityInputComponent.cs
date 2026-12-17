@@ -32,7 +32,11 @@ public sealed partial class EntityInputComponent
         public long _consumedSequenceId;
         public InputDirection8 _currentWorldDirection;
 
-        public int FacingX => _facingX;
+        public int FacingX
+        {
+                get => _facingX;
+                set => _facingX = InputDirectionHelper.NormalizeFacingX(value);
+        }
         public float ElapsedTime => _elapsedTime;
         public long ConsumedSequenceId => _consumedSequenceId;
         public InputDirection8 CurrentWorldDirection => _currentWorldDirection;
@@ -77,8 +81,6 @@ public sealed partial class EntityInputComponent
                 HeldActions &= ~mask;
         }
 
-        public void SetFacingX(int facingX) => _facingX = InputDirectionHelper.NormalizeFacingX(facingX);
-
         public void UpdateFrame(
                 float dt,
                 Vector2 moveIntent,
@@ -94,7 +96,7 @@ public sealed partial class EntityInputComponent
                 SetMoveIntent(moveIntent, clampMagnitude);
                 HeldActions = heldActions;
                 if (facingX is int requestedFacingX)
-                        SetFacingX(requestedFacingX);
+                        FacingX = requestedFacingX;
 
                 CommitFrame(dt);
         }

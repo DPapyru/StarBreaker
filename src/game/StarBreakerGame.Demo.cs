@@ -16,7 +16,7 @@ public sealed partial class StarBreakerGame
 {
         public static void RegisterPlayer(TileMap map, GameSettings settings, Action<Entity, SpriteBatch>? draw = null)
         {
-                EntitySystem.SetBlueprint(
+                EntitySystem.AddOrReplaceBlueprint(
                         PlayerTypeId,
                         onSpawn: entity =>
                         {
@@ -37,7 +37,7 @@ public sealed partial class StarBreakerGame
                 var motion = entity.GetComponent<PlayerLocomotion>();
                 var physics = entity.GetComponent<PlayerPhysics>();
                 var attack = entity.GetComponent<PlayerAttackController>();
-                input.SetFacingX(motion.FacingX);
+                input.FacingX = motion.FacingX;
                 PlayerInputBridge.SampleInto(settings, input, dt, lockFacing: true);
                 var step = attack.Update(input, motion, physics.IsGrounded, dt);
                 if (!step.Attacking)
