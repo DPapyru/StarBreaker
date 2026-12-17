@@ -33,6 +33,8 @@ public sealed class PlayerPhysics
                 _height = _collider.GetSupportElevation(entity, map);
         }
 
+        public void SetVerticalVelocity(float verticalVelocity) => _verticalVelocity = verticalVelocity;
+
         public Vector2 Update(Vector2 velocity, bool jumpPressed, float deltaSeconds)
         {
                 if (deltaSeconds <= 0f)

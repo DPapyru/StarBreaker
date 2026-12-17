@@ -27,6 +27,25 @@ public sealed class PlayerLocomotion
         public bool _sprintRequested;
         public float _turnDelay;
 
+        public void CancelSprint()
+        {
+                _sprintRequested = false;
+                IsSprinting = false;
+                Velocity = Vector2.Zero;
+        }
+
+        public void SnapFacing(Vector2 move)
+        {
+                if (InputDirectionHelper.FromVector(move) == InputDirection8.Neutral)
+                        return;
+
+                FacingAngle = MathF.Atan2(move.Y, move.X);
+                FacingX = PlayerInputBridge.ResolveFacingX(move, FacingX);
+                IsTurning = false;
+                IsBackpedaling = false;
+                _turnDelay = 0f;
+        }
+
         public void SampleAndUpdate(GameSettings settings, EntityInputComponent input, float dt)
         {
                 ArgumentNullException.ThrowIfNull(input);
