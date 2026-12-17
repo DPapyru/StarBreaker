@@ -44,7 +44,7 @@ public sealed partial class StarBreakerGame
                         motion.Update(input, dt);
 
                 if (step.VerticalVelocity is float fall)
-                        physics.SetVerticalVelocity(fall);
+                        physics.VerticalVelocity = fall;
 
                 Vector2 velocity = step.Attacking ? step.Velocity : motion.Velocity;
                 bool jump = !step.Attacking && input.IsPressed(EntityActionIntent.Jump);
