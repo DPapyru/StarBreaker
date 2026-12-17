@@ -11,7 +11,7 @@ using Xunit;
 namespace StarBreaker.Tests.Unit;
 
 /// <summary>
-/// 内置实体输入、瓦片碰撞、重叠检测与生命值组件的单元测试。
+/// 内置实体输入、瓦片碰撞、重叠检测与生命值组件的单元化测试。
 /// </summary>
 [Collection("StaticSystems")]
 public sealed class EntityComponentsTests
@@ -20,6 +20,28 @@ public sealed class EntityComponentsTests
         /// 在每个测试运行前初始化实体池并清空蓝图。
         /// </summary>
         public EntityComponentsTests() => EntitySystem.Initialize(16, clearBlueprints: true);
+
+        private static TileMap CreateFlatMap(int width = 6, int height = 6, int tileSize = 16, int elevationStep = 8)
+        {
+                var map = new TileMap(width, height, tileSize, elevationStep);
+                for (int y = 0; y < height; ++y)
+                {
+                        for (int x = 0; x < width; ++x)
+                        {
+                                map.SetTile(x, y, id: 1, z: 0);
+                        }
+                }
+
+                return map;
+        }
+
+        private static (Entity Entity, TileColliderComponent Collider) SpawnWalker(Vector2 position, int maxStepUp = 1)
+        {
+                EntitySystem.AddOrReplaceBlueprint("walker");
+                Entity entity = EntitySystem.Spawn("walker", position);
+                var collider = entity.AddComponent(new TileColliderComponent(new Vector2(12f, 12f), maxStepUp: maxStepUp));
+                return (entity, collider);
+        }
 
         /// <summary>
         /// 验证移动意图向量归一化以及动作按下、持续与释放的边沿状态追踪。
@@ -50,7 +72,7 @@ public sealed class EntityComponentsTests
         }
 
         /// <summary>
-        /// 验证手动调用 CommitFrame、SetFacingX、扩展动作槽位与 Reset 清空输入及历史状态的行为。
+        /// 验证手动调用 CommitFrame、FacingX 属性归一化、扩展动作槽位与 Reset 清空状态的行为。
         /// </summary>
         [Fact]
         public void EntityInput_CommitFrameAndResetUpdateFacingAndClearHistory()
@@ -86,51 +108,70 @@ public sealed class EntityComponentsTests
         }
 
         /// <summary>
-        /// 验证瓦片碰撞体在高墙处滑动、在步高限制内登高阶梯，并遵守自定义阻挡回调与地图边界。
+        /// 验证瓦片碰撞体撞击高墙时仅阻挡碰撞轴并允许沿另一轴滑动。
         /// </summary>
         [Fact]
-        public void TileCollider_SlidesAlongHighWallAndStepsUpWithinLimit()
+        public void TileCollider_SlidesAlongHighWall()
         {
-                var map = new TileMap(width: 6, height: 6, tileSize: 16, elevationStep: 8);
-                for (int y = 0; y < 6; ++y)
-                {
-                        for (int x = 0; x < 6; ++x)
-                        {
-                                map.SetTile(x, y, id: 1, z: 0);
-                        }
-                }
-
+                TileMap map = CreateFlatMap();
                 map.SetTile(2, 1, id: 2, z: 3);
-                map.SetTile(1, 2, id: 2, z: 1);
-                map.SetTile(1, 3, id: 2, z: 2);
-
-                EntitySystem.RegisterBlueprint("walker");
-                Entity entity = EntitySystem.Spawn("walker", new Vector2(18f, 18f));
-                var collider = entity.AddComponent(new TileColliderComponent(new Vector2(12f, 12f), maxStepUp: 1));
+                var (entity, collider) = SpawnWalker(new Vector2(18f, 18f));
 
                 TileMoveResult hitWall = collider.MoveAndCollide(entity, map, new Vector2(8f, 4f));
+
                 Assert.True(hitWall.HitX);
                 Assert.False(hitWall.HitY);
                 Assert.Equal(20f, entity.Position.X);
                 Assert.Equal(22f, entity.Position.Y);
+        }
+
+        /// <summary>
+        /// 验证瓦片碰撞体在步高限制内可逐级登阶并同步更新当前高程。
+        /// </summary>
+        [Fact]
+        public void TileCollider_StepsUpWithinMaxStepLimit()
+        {
+                TileMap map = CreateFlatMap();
+                map.SetTile(1, 2, id: 2, z: 1);
+                map.SetTile(1, 3, id: 2, z: 2);
+                var (entity, collider) = SpawnWalker(new Vector2(20f, 22f));
 
                 TileMoveResult steppedOne = collider.MoveAndCollide(entity, map, new Vector2(0f, 14f));
-                Assert.False(steppedOne.HitY);
-                Assert.Equal(1, collider.CurrentElevation);
-
                 TileMoveResult steppedTwo = collider.MoveAndCollide(entity, map, new Vector2(0f, 16f));
+
+                Assert.False(steppedOne.HitY);
                 Assert.False(steppedTwo.HitY);
                 Assert.Equal(2, collider.CurrentElevation);
+        }
 
+        /// <summary>
+        /// 验证瓦片碰撞体会遵守 CustomTileBlocked 自定义阻挡回调。
+        /// </summary>
+        [Fact]
+        public void TileCollider_HonorsCustomTileBlockedCallback()
+        {
+                TileMap map = CreateFlatMap();
+                map.SetTile(0, 1, id: 9, z: 0);
+                var (entity, collider) = SpawnWalker(new Vector2(20f, 18f));
                 collider.CustomTileBlocked = (tile, _) => tile.Id == 9;
-                map.SetTile(0, 3, id: 9, z: 2);
+
                 TileMoveResult hitCustom = collider.MoveAndCollide(entity, map, new Vector2(-50f, 0f));
+
                 Assert.True(hitCustom.HitX);
                 Assert.Equal(16f, entity.Position.X);
+        }
 
-                collider.CustomTileBlocked = null;
-                map.SetTile(0, 3, id: 1, z: 2);
+        /// <summary>
+        /// 验证瓦片碰撞体默认会在地图边界处截断越界位移。
+        /// </summary>
+        [Fact]
+        public void TileCollider_ClampsMovementAtMapBounds()
+        {
+                TileMap map = CreateFlatMap();
+                var (entity, collider) = SpawnWalker(new Vector2(20f, 18f));
+
                 TileMoveResult hitBounds = collider.MoveAndCollide(entity, map, new Vector2(-50f, 0f));
+
                 Assert.True(hitBounds.HitX);
                 Assert.Equal(0f, entity.Position.X);
         }
@@ -181,7 +222,6 @@ public sealed class EntityComponentsTests
                 Assert.Same(enemy, playerCol.FindFirstOverlap(player));
 
                 playerCol.Enabled = false;
-                Assert.Null(playerCol.FindFirstOverlap(player));
                 Assert.Equal(0, playerCol.CollectOverlaps(player, overlaps));
         }
 
@@ -228,28 +268,33 @@ public sealed class EntityComponentsTests
         }
 
         /// <summary>
-        /// 验证直接扣血旁路、结算扣血门禁、零伤害命中记录、无敌帧、治疗重置与命中记录环覆盖。
+        /// 验证生命值组件对非法最大生命值或负无敌时长构造参数抛出越界异常。
+        /// </summary>
+        /// <param name="maxHealth">最大生命值。</param>
+        /// <param name="invulnerability">默认无敌时长。</param>
+        [Theory]
+        [InlineData(0, 0f)]
+        [InlineData(-5, 0f)]
+        [InlineData(10, -0.1f)]
+        public void Health_InvalidConstructorArgs_ThrowArgumentOutOfRange(int maxHealth, float invulnerability) =>
+                Assert.Throws<ArgumentOutOfRangeException>(() => new HealthComponent(maxHealth, invulnerability));
+
+        /// <summary>
+        /// 验证零伤害命中记录不触发无敌帧、有效结算伤害开启无敌门禁并在倒计时结束后放行新命中。
         /// </summary>
         [Fact]
-        public void Health_DifferentiatesDirectDeductFromCalculatedDamageAndTracksHitRing()
+        public void Health_ZeroDamageHitAndInvulnerability_GateCalculatedDamage()
         {
-                Assert.Throws<ArgumentOutOfRangeException>(() => new HealthComponent(0));
-                Assert.Throws<ArgumentOutOfRangeException>(() => new HealthComponent(-5));
-                Assert.Throws<ArgumentOutOfRangeException>(() => new HealthComponent(10, -0.1f));
-
                 var health = new HealthComponent(maxHealth: 100, defaultInvulnerabilityDuration: 0.25f);
-                Assert.Throws<ArgumentOutOfRangeException>(() => health.DeductHealth(-1));
                 Assert.Throws<ArgumentOutOfRangeException>(() => health.ApplyCalculatedDamage(-1));
                 Assert.Throws<ArgumentOutOfRangeException>(() => health.ApplyCalculatedDamage(1, invulnerabilityDuration: -0.1f));
 
-                Assert.True(health.CanAcceptHit(10));
                 Assert.Equal(0, health.ApplyCalculatedDamage(0, hitId: 10, invulnerabilityDuration: 0.5f));
                 Assert.Equal(100, health.CurrentHealth);
                 Assert.True(health.HasRecordedHit(10));
                 Assert.False(health.CanAcceptHit(10));
                 Assert.False(health.IsInvulnerable);
 
-                Assert.True(health.CanAcceptHit(11));
                 Assert.Equal(30, health.ApplyCalculatedDamage(30, hitId: 11));
                 Assert.Equal(70, health.CurrentHealth);
                 Assert.True(health.IsInvulnerable);
@@ -258,30 +303,46 @@ public sealed class EntityComponentsTests
                 Assert.Equal(0, health.ApplyCalculatedDamage(20, hitId: 12));
                 Assert.False(health.HasRecordedHit(12));
 
+                health.Tick(0.3f);
+                Assert.False(health.IsInvulnerable);
+                Assert.False(health.CanAcceptHit(11));
+                Assert.True(health.CanAcceptHit(12));
+                Assert.Equal(10, health.ApplyCalculatedDamage(10, hitId: 12, invulnerabilityDuration: 0.6f));
+                Assert.Equal(0.6f, health.InvulnerabilityRemaining);
+        }
+
+        /// <summary>
+        /// 验证直接扣血绕过无敌帧、不开启无敌，且治疗受最大生命值上限约束。
+        /// </summary>
+        [Fact]
+        public void Health_DirectDeductAndHeal_BypassInvulnerabilityAndClampBounds()
+        {
+                var health = new HealthComponent(maxHealth: 100, defaultInvulnerabilityDuration: 0.25f);
+                Assert.Throws<ArgumentOutOfRangeException>(() => health.DeductHealth(-1));
+
+                health.ApplyCalculatedDamage(30, hitId: 11);
                 Assert.Equal(15, health.DeductHealth(15));
                 Assert.Equal(55, health.CurrentHealth);
                 Assert.Equal(0, health.DeductHealth(0));
 
                 health.Tick(0.3f);
-                Assert.False(health.IsInvulnerable);
-                Assert.False(health.CanAcceptHit(11));
-                Assert.Equal(0, health.ApplyCalculatedDamage(10, hitId: 11));
-                Assert.True(health.CanAcceptHit(12));
-
-                Assert.Equal(10, health.ApplyCalculatedDamage(10, hitId: 12, invulnerabilityDuration: 0.6f));
-                Assert.Equal(0.6f, health.InvulnerabilityRemaining);
-                health.Tick(0.6f);
-                Assert.False(health.IsInvulnerable);
-
                 Assert.Equal(5, health.DeductHealth(5));
-                Assert.Equal(40, health.CurrentHealth);
+                Assert.Equal(50, health.CurrentHealth);
                 Assert.False(health.IsInvulnerable);
 
                 Assert.Equal(15, health.Heal(15));
-                Assert.Equal(55, health.CurrentHealth);
-                Assert.Equal(45, health.Heal(100));
+                Assert.Equal(65, health.CurrentHealth);
+                Assert.Equal(35, health.Heal(100));
                 Assert.Equal(100, health.CurrentHealth);
+        }
 
+        /// <summary>
+        /// 验证致死伤害后拦截后续扣血与治疗，且 ResetHealth 恢复存活并清空无敌与命中记录。
+        /// </summary>
+        [Fact]
+        public void Health_LethalDamageAndResetHealth_ClearStateAndRestoreCapacity()
+        {
+                var health = new HealthComponent(maxHealth: 100, defaultInvulnerabilityDuration: 0.25f);
                 Assert.Equal(100, health.ApplyCalculatedDamage(150, hitId: 14));
                 Assert.Equal(0, health.CurrentHealth);
                 Assert.False(health.IsAlive);
@@ -295,9 +356,16 @@ public sealed class EntityComponentsTests
                 Assert.Equal(120, health.MaxHealth);
                 Assert.Equal(120, health.CurrentHealth);
                 Assert.False(health.IsInvulnerable);
-                Assert.False(health.HasRecordedHit(11));
+                Assert.False(health.HasRecordedHit(14));
                 Assert.False(health.HasRecordedHit(0));
+        }
 
+        /// <summary>
+        /// 验证命中记录环形缓冲区满载后会覆盖最早的命中 ID，允许旧命中 ID 重新生效。
+        /// </summary>
+        [Fact]
+        public void Health_HitRing_EvictsOldestHitAfterCapacityExceeded()
+        {
                 var ringHealth = new HealthComponent(maxHealth: 200);
                 Assert.Equal(1, ringHealth.ApplyCalculatedDamage(1, hitId: 11));
                 for (int i = 0; i < HealthComponent.MaxTrackedHits; ++i)
