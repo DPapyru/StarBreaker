@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -16,11 +17,19 @@ namespace StarBreaker;
 
 public sealed partial class StarBreakerGame : Game
 {
-        public const string PlayerTypeId = "player";
-        public const int DemoTileSize = 16;
-        public const int DemoElevationStep = 12;
+        public const string DefaultWindowTitle = "StarBreaker";
         public const string GlobalPixelAssetKey = "ui/pixel";
         public const string GlobalFontAssetKey = "ui/font";
+
+        public static readonly EntityTypeId PlayerTypeId = EntityTypeId.Player;
+        public static readonly int DemoTileSize = 16;
+        public static readonly int DemoElevationStep = 12;
+        public static readonly Vector2 DemoPlayerSpawnTile = new(8.5f, 14.5f);
+        public static readonly Rectangle DemoUiOuterPanelBounds = new(16, 16, 264, 132);
+        public static readonly Rectangle DemoUiInnerPanelBounds = new(8, 8, 248, 116);
+        public static readonly Rectangle DemoUiButtonBounds = new(12, 12, 64, 32);
+        public static readonly Rectangle DemoUiProgressBarBounds = new(88, 20, 148, 16);
+        public static readonly Rectangle DemoUiInputFieldBounds = new(12, 60, 224, 36);
 
         public GraphicsDeviceManager _graphics;
         public SpriteBatch _spriteBatch = null!;
@@ -37,7 +46,9 @@ public sealed partial class StarBreakerGame : Game
         public Entity? _player;
         public Vector2 _cameraPos;
         public string _inputText = string.Empty;
-        public string _lastTitle = "StarBreaker";
+        public string _lastTitle = DefaultWindowTitle;
+        public string _lastTitleInputText = string.Empty;
+        public string _lastTitleComposition = string.Empty;
         public long _tickId = 1;
         public bool _stepExecutedInTick;
 
@@ -129,12 +140,7 @@ public sealed partial class StarBreakerGame : Game
         {
                 GraphicsDevice.Clear(Color.Black);
                 _spriteBatch.Begin();
-                if (
-                        _stateManager.CurrentState == GameScreenState.InGame
-                        && _tileMap is TileMap tileMap
-                        && _ui is UiView ui
-                        && _drawDemoTile is TileDrawAction drawTile
-                )
+                if (TryGetInGameRenderContext(out TileMap? tileMap, out UiView? ui, out TileDrawAction? drawTile))
                 {
                         var worldViewport = new Rectangle(
                                 (int)_cameraPos.X,
@@ -151,6 +157,31 @@ public sealed partial class StarBreakerGame : Game
 
                 _spriteBatch.End();
                 base.Draw(gameTime);
+        }
+
+        public bool TryGetInGameRenderContext(
+                [NotNullWhen(true)] out TileMap? tileMap,
+                [NotNullWhen(true)] out UiView? ui,
+                [NotNullWhen(true)] out TileDrawAction? drawTile
+        )
+        {
+                if (
+                        _stateManager.CurrentState == GameScreenState.InGame
+                        && _tileMap is TileMap activeTileMap
+                        && _ui is UiView activeUi
+                        && _drawDemoTile is TileDrawAction activeDrawTile
+                )
+                {
+                        tileMap = activeTileMap;
+                        ui = activeUi;
+                        drawTile = activeDrawTile;
+                        return true;
+                }
+
+                tileMap = null;
+                ui = null;
+                drawTile = null;
+                return false;
         }
 
         public void ApplySettings()
@@ -206,7 +237,7 @@ public sealed partial class StarBreakerGame : Game
         {
                 EntitySystem.Initialize();
                 RegisterPlayer(_tileMap!, _settings, DrawPlayer);
-                _player = EntitySystem.Spawn(PlayerTypeId, new Vector2(8.5f, 14.5f) * DemoTileSize);
+                _player = EntitySystem.Spawn(PlayerTypeId, DemoPlayerSpawnTile * DemoTileSize);
                 UpdateCamera(_player.Position);
                 _ui = CreateDemoUi(_pixel, text => _inputText = text);
         }
@@ -284,13 +315,23 @@ public sealed partial class StarBreakerGame : Game
 
         public void SyncWindowTitle()
         {
-                var composition = InputSystem.CompositionText;
-                var title =
+                string composition = InputSystem.CompositionText;
+                if (
+                        string.Equals(_inputText, _lastTitleInputText, StringComparison.Ordinal)
+                        && string.Equals(composition, _lastTitleComposition, StringComparison.Ordinal)
+                )
+                {
+                        return;
+                }
+
+                _lastTitleInputText = _inputText;
+                _lastTitleComposition = composition;
+                string title =
                         _inputText.Length == 0 && composition.Length == 0
-                                ? "StarBreaker"
+                                ? DefaultWindowTitle
                                 : composition.Length > 0
-                                        ? $"StarBreaker | {_inputText}[{composition}]"
-                                        : $"StarBreaker | {_inputText}";
+                                        ? $"{DefaultWindowTitle} | {_inputText}[{composition}]"
+                                        : $"{DefaultWindowTitle} | {_inputText}";
 
                 if (title != _lastTitle)
                 {
@@ -305,28 +346,28 @@ public sealed partial class StarBreakerGame : Game
                 return new UiView(
                         UiControls.Panel(
                                 pixel,
-                                new Rectangle(16, 16, 264, 132),
+                                DemoUiOuterPanelBounds,
                                 Color.DarkSlateGray,
                                 UiControls.Panel(
                                         pixel,
-                                        new Rectangle(8, 8, 248, 116),
+                                        DemoUiInnerPanelBounds,
                                         Color.DarkSlateBlue,
                                         UiControls.Button(
                                                 pixel,
-                                                new Rectangle(12, 12, 64, 32),
+                                                DemoUiButtonBounds,
                                                 Color.SteelBlue,
                                                 () => progress = (progress + 1) % 5
                                         ),
                                         UiControls.ProgressBar(
                                                 pixel,
-                                                new Rectangle(88, 20, 148, 16),
+                                                DemoUiProgressBarBounds,
                                                 Color.MidnightBlue,
                                                 Color.MediumSeaGreen,
                                                 () => progress / 4f
                                         ),
                                         UiControls.InputField(
                                                 pixel,
-                                                new Rectangle(12, 60, 224, 36),
+                                                DemoUiInputFieldBounds,
                                                 onTextChanged
                                         )
                                 )

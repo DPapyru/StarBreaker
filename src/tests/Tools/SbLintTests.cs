@@ -299,6 +299,99 @@ public sealed class SbLintTests
         }
 
         /// <summary>
+        /// 验证 SB0010 仅对测试目录生效，拒绝全英文 XML summary 注释，放行中文注释与 SuppressMessage 豁免。
+        /// </summary>
+        [Fact]
+        public void SB0010_RequiresChineseXmlSummaryInTestsAndSupportsSuppressMessage()
+        {
+                const string source = """
+                using System.Diagnostics.CodeAnalysis;
+
+                namespace Demo.Tests;
+
+                /// <summary>中文类说明。</summary>
+                public sealed class SampleTests
+                {
+                        /// <summary>English summary should fail.</summary>
+                        public void BadSummary() { }
+
+                        /// <summary>验证中文注释通过检查。</summary>
+                        public void GoodSummary() { }
+
+                        /// <summary>Suppressed English summary.</summary>
+                        [SuppressMessage("StarBreaker", "SB0010")]
+                        public void SuppressedSummary() { }
+                }
+                """;
+
+                IReadOnlyList<LintDiagnostic> testDiags = LintRunner.CheckStyleAndConventions(
+                        source,
+                        "src/tests/Unit/SampleTests.cs"
+                );
+                LintDiagnostic single = Assert.Single(testDiags, d => d.RuleId == "SB0010");
+                Assert.Equal(LintSeverity.Error, single.Severity);
+                Assert.Equal(8, single.Line);
+
+                IReadOnlyList<LintDiagnostic> gameDiags = LintRunner.CheckStyleAndConventions(
+                        source,
+                        "src/game/Sample.cs"
+                );
+                Assert.DoesNotContain(gameDiags, d => d.RuleId == "SB0010");
+        }
+
+        /// <summary>
+        /// 验证 SB0011 对只读属性配对单参 void SetXxx 方法输出 Warning，且放行可写属性、多参方法与 SuppressMessage 豁免。
+        /// </summary>
+        [Fact]
+        public void SB0011_WarnsOnSingleParamSetterDuplicatingReadOnlyProperty()
+        {
+                const string source = """
+                using System.Diagnostics.CodeAnalysis;
+
+                namespace Demo;
+
+                public sealed class PhysicsSample
+                {
+                        public float _speed;
+                        public float _writable;
+                        public float _multi;
+                        public float _suppressed;
+
+                        public float Speed => _speed;
+                        public void SetSpeed(float value) => _speed = value;
+
+                        public float Writable
+                        {
+                                get => _writable;
+                                set => _writable = value;
+                        }
+                        public void SetWritable(float value) => _writable = value;
+
+                        public float Multi => _multi;
+                        public void SetMulti(float value, bool clamp) => _multi = clamp ? value : 0f;
+
+                        public float Suppressed => _suppressed;
+                        [SuppressMessage("StarBreaker", "SB0011")]
+                        public void SetSuppressed(float value) => _suppressed = value;
+                }
+                """;
+
+                IReadOnlyList<LintDiagnostic> gameDiags = LintRunner.CheckStyleAndConventions(
+                        source,
+                        "src/game/Players/PhysicsSample.cs"
+                );
+                LintDiagnostic warning = Assert.Single(gameDiags, d => d.RuleId == "SB0011");
+                Assert.Equal(LintSeverity.Warning, warning.Severity);
+                Assert.Equal(13, warning.Line);
+
+                IReadOnlyList<LintDiagnostic> testDiags = LintRunner.CheckStyleAndConventions(
+                        source,
+                        "src/tests/Unit/PhysicsSampleTests.cs"
+                );
+                Assert.DoesNotContain(testDiags, d => d.RuleId == "SB0011");
+        }
+
+        /// <summary>
         /// 验证 sb apply 与 sb diag 落盘后默认执行 SbLint 增量反馈，0 诊断保持静默，Warning 不触发 strict-exit，且支持 --no-lint。
         /// </summary>
         [Fact]

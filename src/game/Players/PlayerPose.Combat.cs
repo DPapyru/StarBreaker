@@ -15,8 +15,8 @@ public sealed partial class PlayerPose
                 var key = attack.Pose;
                 Vector3 leftHand = chest + ToWorld(key.LeftHandLocal, forward, right);
                 Vector3 rightHand = chest + ToWorld(key.RightHandLocal, forward, right);
-                SolveArm(PlayerPart.LeftUpperArm, chest - right * ShoulderOffset, leftHand, forward, yaw, yaw);
-                SolveArm(PlayerPart.RightUpperArm, chest + right * ShoulderOffset, rightHand, forward, yaw, yaw + key.WeaponYaw);
+                SolveArm(PlayerPart.LeftUpperArm, chest - right * Profile.ShoulderOffset, leftHand, forward, yaw, yaw);
+                SolveArm(PlayerPart.RightUpperArm, chest + right * Profile.ShoulderOffset, rightHand, forward, yaw, yaw + key.WeaponYaw);
 
                 Vector3 grip = _bones[(int)PlayerPart.RightHand].End;
                 Vector3 sweep = forward * MathF.Cos(key.WeaponYaw) + right * MathF.Sin(key.WeaponYaw);

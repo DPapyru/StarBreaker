@@ -185,7 +185,7 @@ public sealed class FactionSystemTests
                 defender.AddComponent(new FactionComponent(FactionSystem.Player));
                 Assert.False(FactionSystem.CanDamage(attacker, defender));
 
-                defender.SetComponent(new FactionComponent(FactionSystem.Enemy));
+                defender.AddOrReplaceComponent(new FactionComponent(FactionSystem.Enemy));
                 Assert.True(FactionSystem.CanDamage(attacker, defender));
 
                 Assert.True(defender.RemoveComponent<FactionComponent>());

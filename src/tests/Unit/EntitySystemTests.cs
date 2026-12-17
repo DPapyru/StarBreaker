@@ -140,8 +140,10 @@ public sealed class EntitySystemTests
                 Assert.Same(initial, entity.GetComponent<TestTagComponent>());
                 Assert.Throws<InvalidOperationException>(() => entity.AddComponent(new TestTagComponent { Value = 20 }));
 
+                entity.AddComponent(new object());
                 var replacement = new TestTagComponent { Value = 42 };
-                entity.SetComponent(replacement);
+                entity.AddOrReplaceComponent(replacement);
+                Assert.Same(replacement, entity._components[0]);
                 Assert.True(entity.TryGetComponent(out TestTagComponent? current));
                 Assert.Equal(42, current.Value);
 
@@ -188,5 +190,34 @@ public sealed class EntitySystemTests
                 EntitySystem.DespawnAll();
                 Assert.Equal(0, EntitySystem.ActiveCount);
                 Assert.Equal(1, EntitySystem.FreeCount);
+        }
+
+        /// <summary>
+        /// 验证实体类型 ID 分类表支持内置与动态注册、分类查询及基于 EntityTypeId 的免字符串生成。
+        /// </summary>
+        /// <param name="typeName">注册类型名称。</param>
+        /// <param name="category">预期所属分类。</param>
+        [Theory]
+        [InlineData("slime", EntityCategory.Character)]
+        [InlineData("fireball", EntityCategory.Projectile)]
+        [InlineData("crate", EntityCategory.Prop)]
+        public void EntityTypeCatalog_RegistersCategoriesAndSpawnsByNumericTypeId(string typeName, EntityCategory category)
+        {
+                EntityTypeCatalog.Reset();
+                Assert.Equal(EntityCategory.Player, EntityTypeCatalog.GetCategory(EntityTypeId.Player));
+                Assert.True(EntityTypeCatalog.TryGetName(EntityTypeId.Player, out string? playerName));
+                Assert.Equal("player", playerName);
+
+                EntityTypeId registered = EntityTypeCatalog.Register(typeName, category);
+                Assert.Equal(registered, EntityTypeCatalog.Register(typeName, category));
+                Assert.Equal(category, EntityTypeCatalog.GetCategory(registered));
+                Assert.True(EntityTypeCatalog.TryGetId(typeName, out EntityTypeId resolved));
+                Assert.Equal(registered, resolved);
+
+                EntitySystem.Initialize(4, clearBlueprints: true);
+                EntitySystem.AddOrReplaceBlueprint(registered);
+                Entity spawned = EntitySystem.Spawn(registered, new Vector2(4f, 8f));
+                Assert.Equal(registered, spawned.TypeId);
+                Assert.Equal(new Vector2(4f, 8f), spawned.Position);
         }
 }

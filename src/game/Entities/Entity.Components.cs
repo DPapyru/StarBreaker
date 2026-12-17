@@ -20,10 +20,19 @@ public partial class Entity
                 return component;
         }
 
-        public T SetComponent<T>(T component) where T : class
+        public T AddOrReplaceComponent<T>(T component) where T : class
         {
                 ArgumentNullException.ThrowIfNull(component);
-                RemoveExactComponent(component.GetType());
+                Type componentType = component.GetType();
+                for (int i = 0; i < _components.Count; ++i)
+                {
+                        if (_components[i].GetType() == componentType)
+                        {
+                                _components[i] = component;
+                                return component;
+                        }
+                }
+
                 _components.Add(component);
                 return component;
         }
@@ -81,12 +90,4 @@ public partial class Entity
                 return false;
         }
 
-        public void RemoveExactComponent(Type componentType)
-        {
-                for (int i = _components.Count - 1; i >= 0; --i)
-                {
-                        if (_components[i].GetType() == componentType)
-                                _components.RemoveAt(i);
-                }
-        }
 }

@@ -10,11 +10,17 @@ namespace StarBreaker.Players;
 
 public sealed class PlayerLocomotion
 {
-        public const float WalkSpeed = 120f;
-        public const float SprintSpeed = 240f;
-        public const float DoubleTapSeconds = 0.3f;
-        public const float TurnDelaySeconds = 0.2f;
-        public const float TurnRadiansPerSecond = 5f * MathF.PI;
+        public static readonly float DefaultWalkSpeed = 120f;
+        public static readonly float DefaultSprintSpeed = 240f;
+        public static readonly float DefaultDoubleTapSeconds = 0.3f;
+        public static readonly float DefaultTurnDelaySeconds = 0.2f;
+        public static readonly float DefaultTurnRadiansPerSecond = 5f * MathF.PI;
+
+        public float WalkSpeed { get; set; } = DefaultWalkSpeed;
+        public float SprintSpeed { get; set; } = DefaultSprintSpeed;
+        public float DoubleTapSeconds { get; set; } = DefaultDoubleTapSeconds;
+        public float TurnDelaySeconds { get; set; } = DefaultTurnDelaySeconds;
+        public float TurnRadiansPerSecond { get; set; } = DefaultTurnRadiansPerSecond;
 
         public Vector2 Velocity { get; set; }
         public float FacingAngle { get; set; } = MathHelper.PiOver2;
@@ -49,7 +55,7 @@ public sealed class PlayerLocomotion
         public void SampleAndUpdate(GameSettings settings, EntityInputComponent input, float dt)
         {
                 ArgumentNullException.ThrowIfNull(input);
-                input.SetFacingX(FacingX);
+                input.FacingX = FacingX;
                 PlayerInputBridge.SampleInto(settings, input, dt, lockFacing: true);
                 Update(input, dt);
         }
@@ -69,7 +75,7 @@ public sealed class PlayerLocomotion
 
                 IsSprinting = _sprintRequested && !IsBackpedaling;
                 Velocity = move * (IsSprinting ? SprintSpeed : WalkSpeed);
-                input.SetFacingX(FacingX);
+                input.FacingX = FacingX;
         }
 
         public void BeginDirection(EntityInputComponent input, Vector2 move)
