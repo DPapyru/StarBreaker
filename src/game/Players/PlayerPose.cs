@@ -18,7 +18,7 @@ public sealed record PlayerPoseProfile
 {
         public static readonly PlayerPoseProfile Default = new();
 
-        public float HipHeight { get; init; } = 28f;
+        public float HipHeight { get; init; } = 32f;
         public float LowerBodyHeight { get; init; } = 7f;
         public float UpperBodyHeight { get; init; } = 10f;
         public float NeckHeight { get; init; } = 3f;
