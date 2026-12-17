@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using StarBreaker.Entities;
 using StarBreaker.Entities.Components;
+using StarBreaker.Input;
 using StarBreaker.Players;
 using StarBreaker.States;
 using StarBreaker.Tiles;
@@ -21,6 +22,7 @@ public sealed partial class StarBreakerGame
                         {
                                 entity.AddComponent(new EntityInputComponent());
                                 entity.AddComponent(new PlayerLocomotion());
+                                entity.AddComponent(new PlayerAttackController());
                                 entity.AddComponent(new PlayerPhysics(entity, map));
                                 entity.AddComponent(new PlayerPose());
                         },
@@ -34,10 +36,24 @@ public sealed partial class StarBreakerGame
                 var input = entity.GetComponent<EntityInputComponent>();
                 var motion = entity.GetComponent<PlayerLocomotion>();
                 var physics = entity.GetComponent<PlayerPhysics>();
-                motion.SampleAndUpdate(settings, input, dt);
-                Vector2 delta = physics.Update(motion.Velocity, input.IsPressed(EntityActionIntent.Jump), dt);
+                var attack = entity.GetComponent<PlayerAttackController>();
+                input.SetFacingX(motion.FacingX);
+                PlayerInputBridge.SampleInto(settings, input, dt, lockFacing: true);
+                var step = attack.Update(input, motion, physics.IsGrounded, dt);
+                if (!step.Attacking)
+                        motion.Update(input, dt);
+
+                if (step.VerticalVelocity is float fall)
+                        physics.SetVerticalVelocity(fall);
+
+                Vector2 velocity = step.Attacking ? step.Velocity : motion.Velocity;
+                bool jump = !step.Attacking && input.IsPressed(EntityActionIntent.Jump);
+                Vector2 delta = physics.Update(velocity, jump, dt);
+                if (physics.IsGrounded)
+                        attack.OnLanding();
+
                 var pose = entity.GetComponent<PlayerPose>();
-                pose.Update(delta, motion.FacingAngle, motion.IsSprinting, physics.IsGrounded, dt);
+                pose.Update(delta, motion.FacingAngle, motion.IsSprinting, physics.IsGrounded, dt, attack.CurrentSample);
         }
 
         public static void PopulateDemoTileMap(TileMap map)
@@ -114,6 +130,8 @@ public sealed partial class StarBreakerGame
         {
                 var physics = entity.GetComponent<PlayerPhysics>();
                 Vector2 foot = PlayerRenderer.ProjectFoot(entity.Position, physics.FootZ, _tileMap!.ElevationStep, _cameraPos);
-                PlayerRenderer.Draw(spriteBatch, _pixel, foot, entity.GetComponent<PlayerPose>().Bones);
+                var pose = entity.GetComponent<PlayerPose>();
+                PlayerRenderer.Draw(spriteBatch, _pixel, foot, pose.Bones);
+                PlayerRenderer.DrawWeapon(spriteBatch, _pixel, foot, pose.Weapon);
         }
 }
