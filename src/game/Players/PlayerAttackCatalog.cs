@@ -53,7 +53,7 @@ public sealed class PlayerAttackCatalog
                                 new(0.8f, 11, 0.6f, new(4, 10, -16), new(14, -4, -4), -1.4f, 0.4f, BladeLength),
                                 new(-0.7f, 0, -0.52f, new(2, 6, 18), new(-7, -11, -12), 1.95f, 0f, BladeLength),
                                 PlayerAttackCurveKind.EaseOutCubic, ActiveSpeed: 95f),
-                        new(PlayerAttackId.AirSlam, 0.05f, 0f, 0.22f,
+                        new(PlayerAttackId.AirSlam, 0.05f, 0.05f, 0.22f,
                                 new(0.25f, 0, -0.25f, new(2, 5, 16), new(3, -4, 14), 1.7f, 0f, BladeLength),
                                 new(0f, 10, 0.72f, new(9, 3, -14), new(8, -3, -12), -1.35f, 0f, BladeLength),
                                 PlayerAttackCurveKind.Linear, FallVelocity: -26f)

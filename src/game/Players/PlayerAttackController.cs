@@ -23,6 +23,9 @@ public sealed class PlayerAttackController
 
         public PlayerAttackStep Update(EntityInputComponent input, PlayerLocomotion motion, bool isGrounded, float dt)
         {
+                if (Phase != PlayerAttackPhase.None)
+                        Advance(input, motion, dt);
+
                 if (Phase == PlayerAttackPhase.None)
                 {
                         if (!input.TryFindBufferedPress(EntityActionIntent.Attack, 0f, out var attackMatch))
@@ -33,8 +36,6 @@ public sealed class PlayerAttackController
                         motion.CancelSprint();
                         Start(opener, Rest);
                 }
-                else
-                        Advance(input, motion, dt);
 
                 if (isGrounded)
                         OnLanding();
@@ -65,7 +66,6 @@ public sealed class PlayerAttackController
 
                 float tapTime = input.GetHistoryRecord(last).Time;
                 int first = FindTap(input, direction, last - 1);
-
                 float earliest = tapTime - DoubleTapWindowSeconds - EntityInputComponent.BufferTimeEpsilon;
                 return first >= 0 && input.IsRecordWithinWindow(input.GetHistoryRecord(first), earliest);
         }
@@ -201,8 +201,7 @@ public sealed class PlayerAttackController
                 Phase switch
                 {
                         PlayerAttackPhase.Startup => Interpolate(_startPose, Move.Windup, SmoothStep(PhaseElapsed / Move.StartupSeconds)),
-                        PlayerAttackPhase.Active => Swing(Move, MathF.Min(1f, PhaseElapsed / Move.ActiveSeconds)),
-                        PlayerAttackPhase.AirFall => Move.Windup,
+                        PlayerAttackPhase.Active or PlayerAttackPhase.AirFall => Swing(Move, MathF.Min(1f, PhaseElapsed / Move.ActiveSeconds)),
                         PlayerAttackPhase.Recovery or PlayerAttackPhase.ImpactRecovery => RecoverPose(),
                         _ => default
                 };

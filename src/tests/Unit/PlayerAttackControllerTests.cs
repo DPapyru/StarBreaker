@@ -87,6 +87,17 @@ public sealed class PlayerAttackControllerTests
                 Assert.Equal(SpinSlash, _attack.Move.Id);
         }
 
+        /// <summary>The first input after recovery starts a fresh attack.</summary>
+        [Fact]
+        public void RecoveryEnd_DoesNotDropNewPress()
+        {
+                Step(Attack);
+                Recover();
+                Step(Attack, dt: _attack.Move.RecoverySeconds);
+                Assert.Equal(Slash1, _attack.Move.Id);
+                Assert.Equal(PlayerAttackPhase.Startup, _attack.Phase);
+        }
+
         /// <summary>Custom edges allow both longer branches without controller changes.</summary>
         [Fact]
         public void Catalog_ExtendsQuickAndPausedRoutes()
@@ -156,6 +167,18 @@ public sealed class PlayerAttackControllerTests
                 Assert.Equal(Slash1, _attack.Move.Id);
         }
 
+        /// <summary>A retreat cannot trigger a counter once the body starts turning.</summary>
+        [Fact]
+        public void Turning_BackTapCannotCounter()
+        {
+                Step(move: -Vector2.UnitY);
+                Step();
+                Step(move: -Vector2.UnitY, dt: PlayerLocomotion.TurnDelaySeconds + Dt);
+                Assert.True(_motion.IsTurning);
+                Step(Attack, -Vector2.UnitY);
+                Assert.Equal(Slash1, _attack.Move.Id);
+        }
+
         /// <summary>Air attacks override a double tap and lock until impact recovery ends.</summary>
         [Fact]
         public void AirSlam_OverridesDash()
@@ -167,6 +190,10 @@ public sealed class PlayerAttackControllerTests
                 var falling = Step(dt: _attack.Move.StartupSeconds, grounded: false);
                 Assert.Equal(Vector2.Zero, falling.Velocity);
                 Assert.True(falling.VerticalVelocity < 0f);
+                Step(dt: _attack.Move.ActiveSeconds * 0.5f, grounded: false);
+                float pitch = _attack.CurrentSample.Pose.WeaponPitch;
+                Assert.True(pitch < _attack.Move.Windup.WeaponPitch);
+                Assert.True(pitch > _attack.Move.Strike.WeaponPitch);
                 Assert.True(Step().Attacking);
                 Assert.Equal(PlayerAttackPhase.ImpactRecovery, _attack.Phase);
                 Assert.False(Step(dt: _attack.Move.RecoverySeconds).Attacking);
