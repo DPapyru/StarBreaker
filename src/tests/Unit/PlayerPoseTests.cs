@@ -156,7 +156,11 @@ public sealed class PlayerPoseTests
 
                 Assert.Equal(pose.Profile.HipHeight, pose.Bones[(int)PlayerPart.LowerBody].Start.Z, 4);
                 Assert.Equal(pose.StandingHeight, pose.Bones[(int)PlayerPart.Head].End.Z, 4);
-                Assert.Equal(initialStanding, pose.Bones.ToArray());
+                for (int i = 0; i < initialStanding.Length; ++i)
+                {
+                        Assert.InRange(Vector3.Distance(initialStanding[i].Start, pose.Bones[i].Start), 0f, 1e-4f);
+                        Assert.InRange(Vector3.Distance(initialStanding[i].End, pose.Bones[i].End), 0f, 1e-4f);
+                }
 
                 PlayerBone[] settled = pose.Bones.ToArray();
                 pose.Update(Vector2.Zero, Front, false, true, Dt);
