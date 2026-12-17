@@ -12,8 +12,39 @@ using StarBreaker.Tiles;
 
 namespace StarBreaker;
 
+public readonly record struct DemoTerrainRegion(
+        int MinX,
+        int MaxX,
+        int MinY,
+        int MaxY,
+        short TileId,
+        short Elevation
+);
+
+public readonly record struct DemoTileColorPair(Color Primary, Color Alternate);
+
 public sealed partial class StarBreakerGame
 {
+        public static readonly int DemoPatternWidth = 40;
+        public static readonly int DemoPatternHeight = 24;
+        public static readonly Tile DemoDefaultTile = new(1, 0);
+        public static readonly Color DemoCliffColor = new(74, 82, 92);
+
+        public static readonly DemoTerrainRegion[] DemoTerrainRegions =
+        [
+                new(22, 30, 6, 10, 3, 4),
+                new(18, 34, 4, 14, 2, 2),
+                new(12, 17, 10, 14, 2, 1),
+        ];
+
+        public static readonly DemoTileColorPair[] DemoTilePalette =
+        [
+                new(new(100, 114, 126), new(108, 122, 134)),
+                new(new(100, 114, 126), new(108, 122, 134)),
+                new(new(128, 138, 150), new(136, 146, 158)),
+                new(new(154, 164, 176), new(164, 174, 186)),
+        ];
+
         public static void RegisterPlayer(TileMap map, GameSettings settings, Action<Entity, SpriteBatch>? draw = null)
         {
                 EntitySystem.AddOrReplaceBlueprint(
@@ -60,36 +91,27 @@ public sealed partial class StarBreakerGame
         {
                 for (int y = 0; y < map.Height; ++y)
                 {
-                        int localY = y % 24;
+                        int localY = y % DemoPatternHeight;
                         Span<Tile> row = map.GetRowSpan(y);
                         for (int x = 0; x < row.Length; ++x)
                         {
-                                int localX = x % 40;
-                                ref Tile tile = ref row[x];
-                                if (IsInBox(localX, localY, 22, 30, 6, 10))
-                                {
-                                        tile.Id = 3;
-                                        tile.Z = 4;
-                                }
-                                else if (IsInBox(localX, localY, 18, 34, 4, 14))
-                                {
-                                        tile.Id = 2;
-                                        tile.Z = 2;
-                                }
-                                else if (IsInBox(localX, localY, 12, 17, 10, 14))
-                                {
-                                        tile.Id = 2;
-                                        tile.Z = 1;
-                                }
-                                else
-                                {
-                                        tile.Id = 1;
-                                        tile.Z = 0;
-                                }
+                                row[x] = ResolveDemoTile(x % DemoPatternWidth, localY);
                         }
                 }
 
                 map.RefreshMaxZ();
+        }
+
+        public static Tile ResolveDemoTile(int localX, int localY)
+        {
+                for (int i = 0; i < DemoTerrainRegions.Length; ++i)
+                {
+                        DemoTerrainRegion region = DemoTerrainRegions[i];
+                        if (IsInBox(localX, localY, region.MinX, region.MaxX, region.MinY, region.MaxY))
+                                return new Tile(region.TileId, region.Elevation);
+                }
+
+                return DemoDefaultTile;
         }
 
         public static bool IsInBox(int x, int y, int minX, int maxX, int minY, int maxY) =>
@@ -97,13 +119,10 @@ public sealed partial class StarBreakerGame
 
         public static Color GetDemoTileColor(int tileId, bool alt)
         {
-                if (tileId == 3)
-                        return alt ? new Color(164, 174, 186) : new Color(154, 164, 176);
-
-                if (tileId == 2)
-                        return alt ? new Color(136, 146, 158) : new Color(128, 138, 150);
-
-                return alt ? new Color(108, 122, 134) : new Color(100, 114, 126);
+                DemoTileColorPair pair = (uint)tileId < (uint)DemoTilePalette.Length
+                        ? DemoTilePalette[tileId]
+                        : DemoTilePalette[0];
+                return alt ? pair.Alternate : pair.Primary;
         }
 
         public void DrawDemoTile(int x, int y, in Tile tile, Rectangle destination, SpriteBatch spriteBatch)
@@ -119,7 +138,7 @@ public sealed partial class StarBreakerGame
                                 destination.Width,
                                 tile.Z * tileMap.ElevationStep
                         );
-                        spriteBatch.Draw(_pixel, cliffBounds, new Color(74, 82, 92));
+                        spriteBatch.Draw(_pixel, cliffBounds, DemoCliffColor);
                 }
 
                 bool alt = ((x + y) & 1) == 0;
