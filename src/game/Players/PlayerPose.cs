@@ -59,7 +59,9 @@ public sealed partial class PlayerPose
         public PlayerPose(PlayerPoseProfile? profile = null)
         {
                 Profile = profile ?? PlayerPoseProfile.Default;
-                _left = Vector3.UnitX * Profile.HipOffset;
+                Vector3 forward = new(MathF.Cos(MathHelper.PiOver2), MathF.Sin(MathHelper.PiOver2), 0f);
+                Vector3 lateral = new(forward.Y, -forward.X, 0f);
+                _left = lateral * Profile.HipOffset;
                 _right = -_left;
                 Update(Vector2.Zero, MathHelper.PiOver2, false, true, 0f);
         }
