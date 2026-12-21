@@ -7,6 +7,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using StarBreaker.Assets;
+using StarBreaker.Audio;
 using StarBreaker.Entities;
 using StarBreaker.Input;
 using StarBreaker.States;
@@ -88,6 +89,7 @@ public sealed partial class StarBreakerGame : Game
                 );
                 _fontRenderer = _fontAsset.Value;
                 InputSystem.Initialize();
+                AudioManager.Initialize();
                 _settings = new GameSettings();
                 _stateManager = new GameStateManager(OnEnterInGame, OnExitInGame, Exit);
                 _menus = new GameMenuViews(
@@ -105,6 +107,7 @@ public sealed partial class StarBreakerGame : Game
         {
                 InputSystem.Shutdown();
                 OnExitInGame();
+                AudioManager.Shutdown();
                 AssetManager.Shutdown();
                 _fontAsset = null;
                 _fontRenderer = null;
@@ -133,6 +136,7 @@ public sealed partial class StarBreakerGame : Game
                 _stepExecutedInTick = true;
                 InputSystem.UpdateForTick(_tickId, IsActive, GraphicsDevice.Viewport.Bounds);
                 UpdateCurrentState((float)gameTime.ElapsedGameTime.TotalSeconds, isFirstStepInTick);
+                AudioManager.Update();
                 base.Update(gameTime);
         }
 
@@ -255,6 +259,8 @@ public sealed partial class StarBreakerGame : Game
                 _tileMap = null;
                 _drawDemoTile = null;
                 _ui = null;
+                AudioManager.StopSoundsInScope(AssetScopes.InGame);
+                AudioManager.StopActiveMusic();
                 AssetManager.UnloadScope(AssetScopes.InGame);
                 _inputText = string.Empty;
                 _cameraPos = Vector2.Zero;
