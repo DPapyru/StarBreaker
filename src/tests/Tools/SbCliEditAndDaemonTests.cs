@@ -285,6 +285,15 @@ public sealed class SbCliEditAndDaemonTests
                 Assert.Contains("ERR dirty src/game/Tracked.txt: commit first or pass --worktree", dirtyErr, StringComparison.Ordinal);
                 Assert.Equal("v1\nv2\nv3\n", File.ReadAllText(trackedFull, Encoding.UTF8));
 
+                (int queryCode, string failures, _) = InvokeCli("memory", "query", "--file", "Tracked.txt", "--repo", temp.Root);
+                Assert.Equal(0, queryCode);
+                Assert.Contains("ERR dirty src/game/Tracked.txt", failures, StringComparison.Ordinal);
+                Assert.Equal(0, InvokeCli("memory", "resolve", "1", "committed baseline", "--repo", temp.Root).ExitCode);
+                string history = InvokeCli("memory", "query", "--repo", temp.Root).Stdout;
+                Assert.Contains("fix #1", history, StringComparison.Ordinal);
+                Assert.Contains("ERR dirty", history, StringComparison.Ordinal);
+                Assert.Equal(2, InvokeCli("memory", "resolve", "999", "invalid", "--repo", temp.Root).ExitCode);
+
                 string untrackedFull = temp.WriteFile("src/game/Untracked.txt", "hello\n");
                 string untrackedDraft = temp.WriteFile(
                         ".local/untracked.edit",
@@ -318,6 +327,25 @@ public sealed class SbCliEditAndDaemonTests
                 Assert.Equal(string.Empty, worktreeErr);
                 Assert.Equal("v1\nv2\nv3\nv4\n", File.ReadAllText(trackedFull, Encoding.UTF8));
                 Assert.False(File.Exists(dirtyDraft));
+
+                temp.RunGit("commit", "-am", "manual changes");
+                temp.RunGit("switch", "-c", "feat/107-test");
+                temp.WriteFile("unrelated.txt", "user content");
+                temp.RunGit("add", "unrelated.txt");
+                string batch = temp.WriteFile(".local/batch.edit", "@file src/game/Tracked.txt\n@a 4 | v4\nv5\n@end\n");
+                string added = temp.WriteFile(".local/new.edit", "@file src/game/Added.txt\n@w\nnew\n@end\n");
+                (int code, _, string error) = InvokeCli("apply", batch, added, "--repo", temp.Root);
+                Assert.Equal(string.Empty, error);
+                Assert.Equal(0, code);
+                temp.RunGit("diff", "--exit-code", "HEAD", "--", "src/game");
+                temp.RunGit("cat-file", "-e", "HEAD:src/game/Added.txt");
+                temp.RunGit("ls-files", "--error-unmatch", "unrelated.txt");
+                Assert.Equal("unrelated.txt", BatchGit.Run(temp.Root, "diff", "--cached", "--name-only"));
+                Assert.Equal(0, InvokeCli("memory", "resolve", "1", "updated baseline", "--repo", temp.Root).ExitCode);
+                string repair = InvokeCli("memory", "query", "updated baseline", "--repo", temp.Root).Stdout;
+                string repairId = repair.Split(' ')[0].TrimStart('#');
+                Assert.Contains("+v5", InvokeCli("memory", "show", repairId, "--repo", temp.Root).Stdout, StringComparison.Ordinal);
+                Assert.Equal("src/game/Added.txt\nsrc/game/Tracked.txt", BatchGit.Run(temp.Root, "diff", "--name-only", "HEAD^", "HEAD").ReplaceLineEndings("\n"));
         }
 
         /// <summary>
@@ -391,6 +419,7 @@ public sealed class SbCliEditAndDaemonTests
                 Assert.Equal(0, brokenCode);
                 Assert.Equal(string.Empty, brokenErr);
                 Assert.Contains("src/game/Sample.cs:8 [CS0103]", brokenOut, StringComparison.Ordinal);
+                Assert.Contains("CS0103", InvokeCli("memory", "query", "CS0103", "--repo", temp.Root).Stdout, StringComparison.Ordinal);
                 Assert.Contains("MissingIdentifier", File.ReadAllText(csFull, Encoding.UTF8), StringComparison.Ordinal);
 
                 string brokenAgainDraft = temp.WriteFile(

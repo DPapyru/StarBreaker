@@ -19,6 +19,8 @@ public sealed class ParsedCommand
         public string? KindValue { get; set; }
         public string? RepoRoot { get; set; }
         public string? SocketPath { get; set; }
+        public string? MemoryFile { get; set; }
+        public string? MemoryHead { get; set; }
         public bool Worktree { get; set; }
         public bool KeepDrafts { get; set; }
         public bool StrictExit { get; set; }
@@ -65,7 +67,7 @@ public static partial class Program
                 {
                         return DispatchCommand(args, parsed, stdin, stdout, stderr, hostOverride);
                 }
-                catch (Exception ex) when (ex is IOException or InvalidOperationException or DirectoryNotFoundException)
+                catch (Exception ex) when (ex is IOException or InvalidOperationException or Microsoft.Data.Sqlite.SqliteException or UnauthorizedAccessException)
                 {
                         stderr.WriteLine(ex.Message);
                         return 1;
@@ -85,7 +87,10 @@ public static partial class Program
                         return RunDaemonCommand(parsed, stdout, stderr);
 
                 if (string.Equals(parsed.Command, "apply", StringComparison.OrdinalIgnoreCase))
-                        return RunApplyCommand(parsed, stdout, stderr, hostOverride);
+                        return RunRecordedApply(rawArgs, parsed, stdout, stderr, hostOverride);
+
+                if (parsed.Command == "memory")
+                        return FailureMemory.Execute(ResolveApplyRepoRoot(parsed, hostOverride), parsed, stdout, stderr);
 
                 if (!IsQueryCommand(parsed.Command))
                         return WriteCommandError(stderr, $"Unknown command '{parsed.Command}'.");
@@ -123,7 +128,7 @@ public static partial class Program
 
                         return ExecuteSingleCommand(host, parsed, stdout, stderr);
                 }
-                catch (Exception ex) when (ex is IOException or InvalidOperationException or DirectoryNotFoundException)
+                catch (Exception ex) when (ex is IOException or InvalidOperationException or Microsoft.Data.Sqlite.SqliteException or UnauthorizedAccessException)
                 {
                         stderr.WriteLine(ex.Message);
                         return 1;
@@ -199,6 +204,7 @@ public static partial class Program
                 var engine = new SymbolQueryEngine(host);
                 return parsed.Command switch
                 {
+                        "query" => engine.QueryExamples(parsed, stdout, stderr),
                         "def" => RunDef(engine, parsed, stdout, stderr),
                         "refs" => RunRefs(engine, parsed, stdout, stderr),
                         "instances" => RunInstances(engine, parsed, stdout, stderr),
@@ -291,6 +297,10 @@ public static partial class Program
                 stdout.WriteLine("  show <Symbol> [fileFilter] [--scope game|tests|all] [--limit N] [--no-daemon]");
                 stdout.WriteLine("  diag [file...] [--scope game|tests|all] [--limit 30] [--no-lint] [--no-daemon]");
                 stdout.WriteLine("  batch [--scope game|tests|all] [--no-daemon]");
+                stdout.WriteLine("  query <keyword> [--limit N]  Find test usages and source locations");
+                stdout.WriteLine("  memory query [keyword] [--file path] [--head hash] [--limit N]");
+                stdout.WriteLine("  memory show <repair-id>  Print recorded Git diff");
+                stdout.WriteLine("  memory resolve <id> <summary>");
                 stdout.WriteLine("  apply <draft-file-or-dir...> [--worktree] [--keep-drafts] [--strict-exit] [--no-diag] [--no-lint] [--no-daemon]");
                 stdout.WriteLine("  daemon <start|stop|status> [--idle-seconds N | --idle-minutes N] [--foreground] [--socket path]");
         }

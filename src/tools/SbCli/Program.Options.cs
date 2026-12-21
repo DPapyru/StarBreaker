@@ -119,6 +119,18 @@ public static partial class Program
                         return;
                 }
 
+                if (parsed.Command == "memory" && option == "--file")
+                {
+                        parsed.MemoryFile = value;
+                        return;
+                }
+
+                if (parsed.Command == "memory" && option == "--head")
+                {
+                        parsed.MemoryHead = value;
+                        return;
+                }
+
                 if (option == "--repo")
                 {
                         parsed.RepoRoot = value;
@@ -293,7 +305,7 @@ public static partial class Program
 
         public static bool IsHelpArg(string arg) => arg is "-h" or "--help" or "help";
 
-        public static bool IsQueryCommand(string command) => command is "def" or "refs" or "instances" or "members" or "show" or "diag" or "batch";
+        public static bool IsQueryCommand(string command) => command is "query" or "def" or "refs" or "instances" or "members" or "show" or "diag" or "batch";
 
         public static int WriteCommandError(TextWriter stderr, string message)
         {

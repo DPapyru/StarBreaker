@@ -1,5 +1,6 @@
 #nullable enable
 
+using System;
 using System.Collections.Generic;
 using System.IO;
 using StarBreaker.Tools.SbCli;
@@ -292,6 +293,7 @@ public sealed class SbCliQueryTests
                 const string stdinText = """
                         # comment line
 
+                        query 实体 --limit 1
                         def EntityHandle
                         refs EntitySystem.Despawn --limit 2
                         diag
@@ -312,6 +314,10 @@ public sealed class SbCliQueryTests
                 string output = stdout.ToString();
                 Assert.Equal(0, exitCode);
                 Assert.Equal(string.Empty, stderr.ToString());
+                Assert.Contains("TEST SampleUsageTests.Run @ src/tests/SampleUsageTests.cs:", output);
+                Assert.Contains("EntitySystem.Spawn", output);
+                Assert.Contains("src/game/EntitySystem.cs:", output);
+                Assert.Single(output.Split('\n'), line => line.StartsWith("TEST ", StringComparison.Ordinal));
                 Assert.Contains("=== def EntityHandle ===", output);
                 Assert.Contains("DEF record struct Demo.Game.EntityHandle @ src/game/Entity.cs:4", output);
                 Assert.Contains("=== refs EntitySystem.Despawn --limit 2 ===", output);

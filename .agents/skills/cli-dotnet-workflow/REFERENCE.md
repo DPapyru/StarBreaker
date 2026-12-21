@@ -27,6 +27,7 @@ Complete CLI specification, draft protocol, daemon management, AGY customization
 
 | Command | Extra Options | Output Format |
 | :--- | :--- | :--- |
+| `sb query <keyword>` | `--limit N` | Matching test methods plus up to three source-resolved usages per method. Aliases: 实体, 组件, 对象池, 回收, 生成. |
 | `sb def <Symbol>` | Common options | `DEF <kind> <signature> @ <relPath>:<line>` |
 | `sb refs <Symbol>` | `--kind all\|call\|type\|read\|write` | `REF <kind> [<signature>] @ <relPath>:<line> \| <snippet>` |
 | `sb instances <TypeName>` | Common options | `NEW` / `PROD` / `CALL` / `VAR` hits (ordered by bucket) |
@@ -35,7 +36,7 @@ Complete CLI specification, draft protocol, daemon management, AGY customization
 | `sb diag [file...]` | `--no-lint`, Common options | `<relPath>:<line> [<Id>] [warning: ]<Message>` (compile + `SbLint`; 0 bytes when clean; errors before warnings) |
 | `sb batch` | Common options | Reads lines from stdin (`#` comments and blank lines ignored; quotes supported); emits `=== <line> ===` per command; nested `batch` forbidden (exit `2`) |
 
-Output truncation uses `--limit` (default `30`) and caps line snippets at `100` characters. Overflow appends `... +<N> more (limit <L>): <file> (+<count>), ...` (up to 8 files plus remaining file count).
+For commands other than `query`, output truncation uses `--limit` (default `30`) and caps line snippets at `100` characters. Overflow appends `... +<N> more (limit <L>): <file> (+<count>), ...` (up to 8 files plus remaining file count).
 
 ### Batch Example
 
@@ -66,6 +67,16 @@ Notes:
 - Passing a directory scans it recursively in ordinal order and skips hidden files/directories starting with `.`.
 - Post-apply diagnostics run only when at least one `.cs` file was applied; if `--scope` is omitted, scope auto-infers `game` (all under `src/game/`), `tests` (all under `src/tests/`), or `all`.
 - Files are written in UTF-8 without BOM.
+
+### Apply commits and local memory
+
+On branches matching `<type>/<number>-<slug>`, a changed batch is committed before diagnostics. The CLI uses literal target paths and `git commit --only`. An unchanged batch creates no commit. Other branches, detached HEAD and `--worktree` keep manual commit behavior. A failed commit returns 1 and leaves files and drafts on disk. Check `git status` for new paths marked intent-to-add. Never commit to integration branches.
+
+`sb apply` appends failures to `.local/sbcli/failures.db` (SQLite). The local database contains command arguments, HEAD when available, and error output. A diagnostic can be recorded even when the default exit code is 0. No data is pushed or imported from Markdown.
+
+- `sb memory query [keyword] [--file fragment] [--head prefix] [--limit N]` searches message and command text, newest first. The file fragment is literal.
+- `sb memory resolve <failure-id> "<summary>"` appends a repair with current HEAD and the full committed diff since the failure. Uncommitted edits are excluded. If no baseline was available the patch is empty.
+- `sb memory show <repair-id>` prints the saved patch. Do not put credentials in arguments or summaries.
 
 ### Daemon Management
 
