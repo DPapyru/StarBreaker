@@ -38,6 +38,30 @@ public sealed class SbCliEditAndDaemonTests
                 "        tail7",
         };
         /// <summary>
+        /// 失败检索同时匹配忽略大小写的关键词、字面文件片段和提交前缀，并优先返回最新记录。
+        /// </summary>
+        [Fact]
+        public void Memory_QueryCombinesFiltersBeforeLimitingResults()
+        {
+                using var temp = new TempTestWorkspace();
+                using (MemoryDatabase database = FailureMemory.Open(temp.Root))
+                {
+                        database.Events.AddRange(
+                                new MemoryEvent { Head = "abc", Detail = "ERR a_b old" },
+                                new MemoryEvent { Head = "abc", Detail = "ERR a_b latest" },
+                                new MemoryEvent { Head = "abc", Detail = "ERR axb" },
+                                new MemoryEvent { Head = "abc", Detail = "OK a_b" },
+                                new MemoryEvent { Head = "cab", Detail = "ERR a_b" });
+                        database.SaveChanges();
+                }
+
+                (int code, string output, _) = InvokeCli("memory", "query", "err", "--file", "a_b", "--head", "ab", "--limit", "1", "--repo", temp.Root);
+                Assert.Equal(0, code);
+                Assert.Contains("ERR a_b latest", output, StringComparison.Ordinal);
+                Assert.Single(output.Split('\n', StringSplitOptions.RemoveEmptyEntries));
+        }
+
+        /// <summary>
         /// 验证草稿协议支持 @a（含 @a 0）、@i、@r、@d、@w、同文件倒序多处修改（含同行 @i N 与 @a N）并保留 8 空格缩进与 LF。
         /// </summary>
         [Fact]

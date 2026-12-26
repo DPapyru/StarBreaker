@@ -3,39 +3,52 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 
 namespace StarBreaker.Tools.SbCli;
 
+public sealed class MemoryEvent
+{
+        public long Id { get; set; }
+        public string Created { get; set; } = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+        public required string Head { get; set; }
+        public string Args { get; set; } = "[]";
+        public required string Detail { get; set; }
+        public long? Failure { get; set; }
+        public string Patch { get; set; } = "";
+}
+
+public sealed class MemoryDatabase(DbContextOptions<MemoryDatabase> options) : DbContext(options)
+{
+        public DbSet<MemoryEvent> Events => Set<MemoryEvent>();
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+                => modelBuilder.Entity<MemoryEvent>().HasOne<MemoryEvent>().WithMany().HasForeignKey(row => row.Failure);
+}
+
 public static class FailureMemory
 {
-        public static SqliteConnection Open(string root)
+        public static MemoryDatabase Open(string root)
         {
                 string directory = Path.Combine(root, ".local", "sbcli");
                 Directory.CreateDirectory(directory);
-                var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+                var settings = new SqliteConnectionStringBuilder
                 {
                         DataSource = Path.Combine(directory, "failures.db"),
                         Pooling = false,
-                }.ToString());
+                };
+                var database = new MemoryDatabase(new DbContextOptionsBuilder<MemoryDatabase>().UseSqlite(settings.ToString()).Options);
                 try
                 {
-                        connection.Open();
-                        using SqliteCommand init = connection.CreateCommand();
-                        init.CommandText = """
-                                CREATE TABLE IF NOT EXISTS events(
-                                    id INTEGER PRIMARY KEY, created TEXT DEFAULT CURRENT_TIMESTAMP,
-                                    head TEXT NOT NULL, args TEXT NOT NULL, detail TEXT NOT NULL,
-                                    failure INTEGER REFERENCES events(id), patch TEXT NOT NULL DEFAULT ''
-                                );
-                                """;
-                        init.ExecuteNonQuery();
-                        return connection;
+                        database.Database.EnsureCreated();
+                        return database;
                 }
                 catch
                 {
-                        connection.Dispose();
+                        database.Dispose();
                         throw;
                 }
         }
@@ -44,15 +57,16 @@ public static class FailureMemory
         {
                 try
                 {
-                        using SqliteConnection connection = Open(root);
-                        using SqliteCommand insert = connection.CreateCommand();
-                        insert.CommandText = "INSERT INTO events(head,args,detail) VALUES($head,$args,$detail)";
-                        insert.Parameters.AddWithValue("$head", Head(root));
-                        insert.Parameters.AddWithValue("$args", JsonSerializer.Serialize(args));
-                        insert.Parameters.AddWithValue("$detail", detail.TrimEnd());
-                        insert.ExecuteNonQuery();
+                        using MemoryDatabase database = Open(root);
+                        database.Events.Add(new MemoryEvent
+                        {
+                                Head = Head(root),
+                                Args = JsonSerializer.Serialize(args),
+                                Detail = detail.TrimEnd(),
+                        });
+                        database.SaveChanges();
                 }
-                catch (Exception ex) when (ex is IOException or SqliteException or UnauthorizedAccessException)
+                catch (Exception ex) when (ex is IOException or SqliteException or DbUpdateException or UnauthorizedAccessException)
                 {
                         stderr.WriteLine($"ERR cannot record apply failure: {ex.Message}");
                 }
@@ -74,19 +88,18 @@ public static class FailureMemory
         {
                 if (parsed.Positionals is ["query"] or ["query", _])
                 {
-                        using SqliteConnection connection = Open(root);
-                        Query(connection, parsed, stdout);
+                        using MemoryDatabase database = Open(root);
+                        Query(database, parsed, stdout);
                         return 0;
                 }
 
                 if (parsed.Positionals is ["show", var eventKey]
                         && long.TryParse(eventKey, NumberStyles.None, CultureInfo.InvariantCulture, out long eventId))
                 {
-                        using SqliteConnection connection = Open(root);
-                        using SqliteCommand command = connection.CreateCommand();
-                        command.CommandText = "SELECT patch FROM events WHERE id=$id AND failure IS NOT NULL";
-                        command.Parameters.AddWithValue("$id", eventId);
-                        if (command.ExecuteScalar() is not string patch)
+                        using MemoryDatabase database = Open(root);
+                        string? patch = database.Events.Where(row => row.Id == eventId && row.Failure != null)
+                                .Select(row => row.Patch).SingleOrDefault();
+                        if (patch is null)
                                 return Program.WriteCommandError(stderr, "Unknown repair id");
 
                         stdout.Write(patch);
@@ -103,44 +116,42 @@ public static class FailureMemory
                 return Program.WriteCommandError(stderr, "Usage: sb memory query [keyword] | resolve <id> <summary> | show <repair-id>");
         }
 
-        public static void Query(SqliteConnection connection, ParsedCommand parsed, TextWriter stdout)
+        public static void Query(MemoryDatabase database, ParsedCommand parsed, TextWriter stdout)
         {
-                using SqliteCommand query = connection.CreateCommand();
-                query.CommandText = """
-                        SELECT id,created,head,args,detail,failure FROM events
-                        WHERE instr(lower(detail || ' ' || args),lower($keyword)) > 0
-                          AND instr(detail || ' ' || args,$file) > 0
-                          AND instr(head,$head) = 1
-                        ORDER BY id DESC LIMIT $limit
-                        """;
-                query.Parameters.AddWithValue("$keyword", parsed.Positionals.Count == 2 ? parsed.Positionals[1] : "");
-                query.Parameters.AddWithValue("$file", parsed.MemoryFile ?? "");
-                query.Parameters.AddWithValue("$head", parsed.MemoryHead ?? "");
-                query.Parameters.AddWithValue("$limit", parsed.Limit);
-                using SqliteDataReader rows = query.ExecuteReader();
-                while (rows.Read())
+                IQueryable<MemoryEvent> query = database.Events;
+                if (parsed.Positionals.Count == 2)
                 {
-                        string label = rows.IsDBNull(5) ? "error" : $"fix #{rows[5]}";
-                        stdout.WriteLine($"#{rows[0]} {label} {rows[1]} {rows[2]} {rows[3]} {rows[4]}");
+                        string keyword = parsed.Positionals[1];
+                        query = query.Where(row => (row.Detail + " " + row.Args).ToLower().Contains(keyword.ToLower()));
+                }
+
+                if (parsed.MemoryFile is string file)
+                        query = query.Where(row => (row.Detail + " " + row.Args).Contains(file));
+
+                if (parsed.MemoryHead is string head)
+                        query = query.Where(row => row.Head.StartsWith(head));
+
+                var results = query.OrderByDescending(row => row.Id).Take(parsed.Limit)
+                        .Select(row => new { row.Id, row.Created, row.Head, row.Args, row.Detail, row.Failure });
+                foreach (var row in results)
+                {
+                        string label = row.Failure is null ? "error" : $"fix #{row.Failure}";
+                        stdout.WriteLine($"#{row.Id} {label} {row.Created} {row.Head} {row.Args} {row.Detail}");
                 }
         }
 
         public static int Resolve(string root, long id, string summary, TextWriter stderr)
         {
-                using SqliteConnection connection = Open(root);
-                using SqliteCommand command = connection.CreateCommand();
-                command.CommandText = "SELECT head FROM events WHERE id=$id AND failure IS NULL";
-                command.Parameters.AddWithValue("$id", id);
-                if (command.ExecuteScalar() is not string baseline)
+                using MemoryDatabase database = Open(root);
+                string? baseline = database.Events.Where(row => row.Id == id && row.Failure == null)
+                        .Select(row => row.Head).SingleOrDefault();
+                if (baseline is null)
                         return Program.WriteCommandError(stderr, "Unknown failure id");
 
                 string head = BatchGit.Run(root, "rev-parse", "--verify", "HEAD");
                 string patch = baseline == "unknown" ? "" : BatchGit.Run(root, "diff", "--no-ext-diff", baseline, head, "--");
-                command.CommandText = "INSERT INTO events(head,args,detail,failure,patch) VALUES($head,'[]',$summary,$id,$patch)";
-                command.Parameters.AddWithValue("$head", head);
-                command.Parameters.AddWithValue("$summary", summary);
-                command.Parameters.AddWithValue("$patch", patch);
-                command.ExecuteNonQuery();
+                database.Events.Add(new MemoryEvent { Head = head, Detail = summary, Failure = id, Patch = patch });
+                database.SaveChanges();
                 return 0;
         }
 }
