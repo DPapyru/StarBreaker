@@ -12,6 +12,6 @@
 
 ## Issues & PRs
 
-- **Issue & Branch:** Non-trivial work starts as an Issue; mid-flight findings -> follow-up Issues. One branch per Issue (`<type>/<issue>-<slug>`); never commit to integration branches. Feature branches: frequent micro-commits (e.g. after `sb apply`) to refresh `git HEAD`.
+- **Issue & Branch:** Non-trivial work starts as an Issue; mid-flight findings -> follow-up Issues. One branch per Issue (`<type>/<issue>-<slug>`); never commit to integration branches. On Issue branches, `sb apply` commits changed targets automatically unless using `--worktree`. Commit other changes separately.
 - **PRs, Decisions & AI Identity:** PRs stay single-Issue scoped, start with `Closes #N`, follow `.github/PULL_REQUEST_TEMPLATE.md` (Add/Modify file-level change list & purpose, formal + plain-language explanation for Modify→Add dependencies, Mermaid diagram, verification, trade-offs, and omissions) for Squash Merge. Plans, progress, acceptance criteria, and decisions live in remote Issues/PRs only (never commits, temp markdown, or local memory). Declare AI identity at top of every agent-authored/assisted Issue, comment, or PR.
 - **Permissions:** Agents may commit, push feature branches, open PRs, and reply to review — never merge, force-push shared branches, or close others' PRs (self-review ≠ approval).

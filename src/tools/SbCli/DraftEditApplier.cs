@@ -325,6 +325,11 @@ public static class DraftEditApplier
                 if (keepDrafts)
                         return;
 
+                DeleteDrafts(result);
+        }
+
+        public static void DeleteDrafts(DraftApplyResult result)
+        {
                 foreach (string draftPath in result.AppliedDraftPaths)
                 {
                         if (File.Exists(draftPath))

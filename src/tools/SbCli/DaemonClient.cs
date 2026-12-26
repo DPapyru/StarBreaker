@@ -226,14 +226,14 @@ public static class DaemonClient
         )
         {
                 startInfo.ArgumentList.Add(assemblyPath);
-                startInfo.ArgumentList.Add("daemon");
-                startInfo.ArgumentList.Add("start");
-                startInfo.ArgumentList.Add("--foreground");
-                startInfo.ArgumentList.Add("--repo");
+                startInfo.ArgumentList.Add(CliNames.Daemon);
+                startInfo.ArgumentList.Add(CliNames.Start);
+                startInfo.ArgumentList.Add(CliNames.Foreground);
+                startInfo.ArgumentList.Add(CliNames.Repo);
                 startInfo.ArgumentList.Add(repoRoot);
-                startInfo.ArgumentList.Add("--socket");
+                startInfo.ArgumentList.Add(CliNames.Socket);
                 startInfo.ArgumentList.Add(socketPath);
-                startInfo.ArgumentList.Add("--idle-seconds");
+                startInfo.ArgumentList.Add(CliNames.IdleSeconds);
                 startInfo.ArgumentList.Add(idleSecondsArg);
         }
 
