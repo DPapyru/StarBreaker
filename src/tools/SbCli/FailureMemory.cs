@@ -130,7 +130,7 @@ public static class FailureMemory
                         query = query.Where(row => (row.Detail + " " + row.Args).Contains(file));
 
                 if (parsed.MemoryHead is string head)
-                        query = query.Where(row => row.Head.IndexOf(head) == 0);
+                        query = query.Where(row => row.Head.Substring(0, head.Length) == head);
 
                 var results = query.OrderByDescending(row => row.Id).Take(parsed.Limit)
                         .Select(row => new { row.Id, row.Created, row.Head, row.Args, row.Detail, row.Failure });

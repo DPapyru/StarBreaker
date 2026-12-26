@@ -69,7 +69,8 @@ public static partial class Program
                 }
                 catch (Microsoft.EntityFrameworkCore.DbUpdateException ex)
                 {
-                        return WriteCommandError(stderr, ex.GetBaseException().Message);
+                        stderr.WriteLine(ex.GetBaseException().Message);
+                        return 1;
                 }
                 catch (Exception ex) when (ex is IOException or InvalidOperationException or Microsoft.Data.Sqlite.SqliteException or UnauthorizedAccessException)
                 {
