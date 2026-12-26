@@ -82,7 +82,7 @@ public static class DaemonClient
         {
                 var request = new DaemonRequest
                 {
-                        Action = CliNames.Status,
+                        Action = "status",
                         BuildStamp = DaemonProtocol.GetBuildStamp(),
                 };
                 return TrySendRequest(socketPath, request, DaemonProtocol.ProbeTimeoutMs * 4);
@@ -92,7 +92,7 @@ public static class DaemonClient
         {
                 var request = new DaemonRequest
                 {
-                        Action = CliNames.Stop,
+                        Action = "stop",
                         BuildStamp = DaemonProtocol.GetBuildStamp(),
                 };
                 DaemonResponse? response = TrySendRequest(socketPath, request, 3000);

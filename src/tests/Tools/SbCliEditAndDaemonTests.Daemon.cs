@@ -12,6 +12,13 @@ namespace StarBreaker.Tests.Tools;
 public sealed partial class SbCliEditAndDaemonTests
 {
         /// <summary>
+        /// 将命令发送到当前工作区的指定套接字。
+        /// </summary>
+        public static (int ExitCode, string Stdout, string Stderr) InvokeDaemon(
+                TempTestWorkspace temp, string socketPath, params string[] args
+        ) => InvokeCli([.. args, "--repo", temp.Root, "--socket", socketPath]);
+
+        /// <summary>
         /// 查询 Watch.Tick 定义的参数数组。
         /// </summary>
         public static readonly string[] DefWatchTickArgs = new[] { "def", "Watch.Tick" };
@@ -39,16 +46,7 @@ public sealed partial class SbCliEditAndDaemonTests
                 string socketPath = temp.RegisterSocket("d.sock");
                 File.WriteAllText(socketPath, "stale-dead-socket-file");
 
-                (int startCode, string startOut, string startErr) = InvokeCli(
-                        "daemon",
-                        "start",
-                        "--repo",
-                        temp.Root,
-                        "--socket",
-                        socketPath,
-                        "--idle-seconds",
-                        "60"
-                );
+                (int startCode, string startOut, string startErr) = InvokeDaemon(temp, socketPath, "daemon", "start", "--idle-seconds", "60");
                 Assert.Equal(0, startCode);
                 Assert.Equal(string.Empty, startErr);
                 Assert.Contains("running pid=", startOut, StringComparison.Ordinal);
@@ -65,14 +63,7 @@ public sealed partial class SbCliEditAndDaemonTests
         {
                 using var temp = new TempTestWorkspace();
                 string socketPath = StartActorDaemon(temp);
-                (int statusCode, string statusOut, _) = InvokeCli(
-                        "daemon",
-                        "status",
-                        "--repo",
-                        temp.Root,
-                        "--socket",
-                        socketPath
-                );
+                (int statusCode, string statusOut, _) = InvokeDaemon(temp, socketPath, "daemon", "status");
                 Assert.Equal(0, statusCode);
                 Assert.Contains("running pid=", statusOut, StringComparison.Ordinal);
         }
@@ -85,14 +76,7 @@ public sealed partial class SbCliEditAndDaemonTests
         {
                 using var temp = new TempTestWorkspace();
                 string socketPath = StartActorDaemon(temp);
-                (int defCode1, string defOut1, _) = InvokeCli(
-                        "def",
-                        "Actor.Ping",
-                        "--repo",
-                        temp.Root,
-                        "--socket",
-                        socketPath
-                );
+                (int defCode1, string defOut1, _) = InvokeDaemon(temp, socketPath, "def", "Actor.Ping");
                 Assert.Equal(0, defCode1);
                 Assert.Contains("DEF method int Actor.Ping() @ src/game/Actor.cs:6", defOut1, StringComparison.Ordinal);
         }
@@ -127,14 +111,7 @@ public sealed partial class SbCliEditAndDaemonTests
                         DraftEditApplier.Utf8NoBom
                 );
 
-                (int defCode2, string defOut2, _) = InvokeCli(
-                        "def",
-                        "Actor.Pong",
-                        "--repo",
-                        temp.Root,
-                        "--socket",
-                        socketPath
-                );
+                (int defCode2, string defOut2, _) = InvokeDaemon(temp, socketPath, "def", "Actor.Pong");
                 Assert.Equal(0, defCode2);
                 Assert.Contains("DEF method int Actor.Pong() @ src/game/Actor.cs:11", defOut2, StringComparison.Ordinal);
         }
@@ -148,16 +125,7 @@ public sealed partial class SbCliEditAndDaemonTests
                 using var temp = new TempTestWorkspace();
                 string socketPath = StartActorDaemon(temp);
                 string staleRevOut;
-                (int staleRevCode, staleRevOut, _) = InvokeCli(
-                        "def",
-                        "Actor.Ping",
-                        "--expect-rev",
-                        "999",
-                        "--repo",
-                        temp.Root,
-                        "--socket",
-                        socketPath
-                );
+                (int staleRevCode, staleRevOut, _) = InvokeDaemon(temp, socketPath, "def", "Actor.Ping", "--expect-rev", "999");
                 Assert.Equal(0, staleRevCode);
                 Assert.StartsWith("[stale]\n", staleRevOut, StringComparison.Ordinal);
         }
@@ -185,27 +153,12 @@ public sealed partial class SbCliEditAndDaemonTests
                         @end
                         """
                 );
-                (int createCode, string createOut, string createErr) = InvokeCli(
-                        "apply",
-                        createNewCsDraft,
-                        "--worktree",
-                        "--repo",
-                        temp.Root,
-                        "--socket",
-                        socketPath
-                );
+                (int createCode, string createOut, string createErr) = InvokeDaemon(temp, socketPath, "apply", createNewCsDraft, "--worktree");
                 Assert.Equal(0, createCode);
                 Assert.Equal(string.Empty, createOut);
                 Assert.Equal(string.Empty, createErr);
 
-                (int extraDefCode, string extraDefOut, _) = InvokeCli(
-                        "def",
-                        "ExtraType.Answer",
-                        "--repo",
-                        temp.Root,
-                        "--socket",
-                        socketPath
-                );
+                (int extraDefCode, string extraDefOut, _) = InvokeDaemon(temp, socketPath, "def", "ExtraType.Answer");
                 Assert.Equal(0, extraDefCode);
                 Assert.Contains("DEF method int ExtraType.Answer() @ src/game/ExtraType.cs:6", extraDefOut, StringComparison.Ordinal);
         }
@@ -227,15 +180,7 @@ public sealed partial class SbCliEditAndDaemonTests
                         @end
                         """
                 );
-                (int applyCode, string applyOut, string applyErr) = InvokeCli(
-                        "apply",
-                        draft,
-                        "--worktree",
-                        "--repo",
-                        temp.Root,
-                        "--socket",
-                        socketPath
-                );
+                (int applyCode, string applyOut, string applyErr) = InvokeDaemon(temp, socketPath, "apply", draft, "--worktree");
                 Assert.Equal(0, applyCode);
                 Assert.Equal(string.Empty, applyErr);
                 Assert.Contains("src/game/Actor.cs:8 [CS0103]", applyOut, StringComparison.Ordinal);
@@ -249,26 +194,12 @@ public sealed partial class SbCliEditAndDaemonTests
         {
                 using var temp = new TempTestWorkspace();
                 string socketPath = StartActorDaemon(temp);
-                (int stopCode, string stopOut, _) = InvokeCli(
-                        "daemon",
-                        "stop",
-                        "--repo",
-                        temp.Root,
-                        "--socket",
-                        socketPath
-                );
+                (int stopCode, string stopOut, _) = InvokeDaemon(temp, socketPath, "daemon", "stop");
                 Assert.Equal(0, stopCode);
                 Assert.Contains("stopped", stopOut, StringComparison.Ordinal);
                 Assert.False(File.Exists(socketPath));
 
-                (int afterStopCode, string afterStopOut, _) = InvokeCli(
-                        "daemon",
-                        "status",
-                        "--repo",
-                        temp.Root,
-                        "--socket",
-                        socketPath
-                );
+                (int afterStopCode, string afterStopOut, _) = InvokeDaemon(temp, socketPath, "daemon", "status");
                 Assert.Equal(0, afterStopCode);
                 Assert.Equal("stopped", afterStopOut.Trim());
         }
@@ -363,16 +294,7 @@ public sealed partial class SbCliEditAndDaemonTests
                 );
                 string socketPath = temp.RegisterSocket("idle.sock");
 
-                (int startCode, string startOut, _) = InvokeCli(
-                        "daemon",
-                        "start",
-                        "--repo",
-                        temp.Root,
-                        "--socket",
-                        socketPath,
-                        "--idle-seconds",
-                        "1"
-                );
+                (int startCode, string startOut, _) = InvokeDaemon(temp, socketPath, "daemon", "start", "--idle-seconds", "1");
                 Assert.Equal(0, startCode);
                 Assert.Contains("running pid=", startOut, StringComparison.Ordinal);
 
@@ -405,28 +327,12 @@ public sealed partial class SbCliEditAndDaemonTests
                 string socketPath = temp.RegisterSocket("auto.sock");
 
                 Assert.False(File.Exists(socketPath));
-                (int defCode, string defOut, string defErr) = InvokeCli(
-                        "def",
-                        "AutoStartSample.Ready",
-                        "--repo",
-                        temp.Root,
-                        "--socket",
-                        socketPath,
-                        "--idle-seconds",
-                        "30"
-                );
+                (int defCode, string defOut, string defErr) = InvokeDaemon(temp, socketPath, "def", "AutoStartSample.Ready", "--idle-seconds", "30");
                 Assert.Equal(0, defCode);
                 Assert.Equal(string.Empty, defErr);
                 Assert.Contains("DEF method int AutoStartSample.Ready() @ src/game/AutoStartSample.cs:6", defOut, StringComparison.Ordinal);
 
-                (int statusCode, string statusOut, _) = InvokeCli(
-                        "daemon",
-                        "status",
-                        "--repo",
-                        temp.Root,
-                        "--socket",
-                        socketPath
-                );
+                (int statusCode, string statusOut, _) = InvokeDaemon(temp, socketPath, "daemon", "status");
                 Assert.Equal(0, statusCode);
                 Assert.Contains("running pid=", statusOut, StringComparison.Ordinal);
         }
@@ -461,16 +367,7 @@ public sealed partial class SbCliEditAndDaemonTests
                 );
                 string socketPath = temp.RegisterSocket("sync.sock");
 
-                (int startCode, string startOut, _) = InvokeCli(
-                        "daemon",
-                        "start",
-                        "--repo",
-                        temp.Root,
-                        "--socket",
-                        socketPath,
-                        "--idle-seconds",
-                        "60"
-                );
+                (int startCode, string startOut, _) = InvokeDaemon(temp, socketPath, "daemon", "start", "--idle-seconds", "60");
                 Assert.Equal(0, startCode);
                 Assert.Contains("trees=2", startOut, StringComparison.Ordinal);
                 return (gameCs, socketPath);
@@ -520,15 +417,7 @@ public sealed partial class SbCliEditAndDaemonTests
                         DraftEditApplier.Utf8NoBom
                 );
 
-                (int diagCode, string diagOut, _) = InvokeCli(
-                        "diag",
-                        "--scope",
-                        "tests",
-                        "--repo",
-                        temp.Root,
-                        "--socket",
-                        socketPath
-                );
+                (int diagCode, string diagOut, _) = InvokeDaemon(temp, socketPath, "diag", "--scope", "tests");
                 Assert.Equal(1, diagCode);
                 Assert.Contains("src/tests/CalcTests.cs:7 [CS7036]", diagOut, StringComparison.Ordinal);
         }

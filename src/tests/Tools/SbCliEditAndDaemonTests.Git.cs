@@ -13,7 +13,7 @@ public sealed partial class SbCliEditAndDaemonTests
         /// <summary>
         /// 创建一次未提交文件的应用失败。
         /// </summary>
-        public static void RecordDirtyFailure(TempTestWorkspace temp)
+        internal static void RecordDirtyFailure(TempTestWorkspace temp)
         {
                 string draft = PrepareDirtyDraft(temp);
                 Assert.Equal(2, InvokeCli("apply", draft, "--no-diag", "--repo", temp.Root).ExitCode);

@@ -3,7 +3,6 @@
 using System;
 using System.IO;
 using System.Text;
-using StarBreaker.Tools.SbCli;
 using Xunit;
 
 namespace StarBreaker.Tests.Tools;
