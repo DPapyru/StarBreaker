@@ -25,10 +25,31 @@ public sealed partial class SbCliEditAndDaemonTests
         };
 
         /// <summary>
-        /// 验证草稿协议支持 @a（含 @a 0）、@i、@r、@d、@w、同文件倒序多处修改（含同行 @i N 与 @a N）并保留 8 空格缩进与 LF。
+        /// 应用目录内的草稿并确认命令静默成功。
+        /// </summary>
+        public static string ApplyDraftDirectory(TempTestWorkspace temp)
+        {
+                string draftDir = Path.Combine(temp.Root, ".local", "agent-edits");
+                (int exitCode, string stdout, string stderr) = InvokeCli(
+                        "apply",
+                        draftDir,
+                        "--worktree",
+                        "--no-diag",
+                        "--repo",
+                        temp.Root
+                );
+
+                Assert.Equal(0, exitCode);
+                Assert.Equal(string.Empty, stdout);
+                Assert.Equal(string.Empty, stderr);
+                return draftDir;
+        }
+
+        /// <summary>
+        /// 多处修改按原始行号定位并保留缩进和换行。
         /// </summary>
         [Fact]
-        public void Apply_SupportsAllDirectivesReverseOrderAndExactIndentation()
+        public void Apply_UsesOriginalLineNumbersAndPreservesIndentation()
         {
                 using var temp = new TempTestWorkspace();
                 string targetRel = "src/game/Lines.txt";
@@ -36,16 +57,8 @@ public sealed partial class SbCliEditAndDaemonTests
                         targetRel,
                         "line1\n        line2\n        line3\n        line4\n        line5\n        line6\n"
                 );
-                string createdRel = "src/game/Sub/Created.txt";
-                string createdFull = Path.Combine(temp.Root, createdRel);
-
-                string draftDir = Path.Combine(temp.Root, ".local", "agent-edits");
-                Directory.CreateDirectory(draftDir);
-                File.WriteAllText(Path.Combine(draftDir, ".hidden-ignore"), "not a draft");
-
-                string draft1 = Path.Combine(draftDir, "01-lines.edit");
-                File.WriteAllText(
-                        draft1,
+                temp.WriteFile(
+                        ".local/agent-edits/01-lines.edit",
                         """
                         @file src/game/Lines.txt
                         @a 0
@@ -66,10 +79,24 @@ public sealed partial class SbCliEditAndDaemonTests
                         @end
                         """
                 );
+                ApplyDraftDirectory(temp);
+                string expected = string.Join('\n', ExpectedAppliedLines) + "\n";
+                string actual = File.ReadAllText(targetFull, Encoding.UTF8);
+                Assert.Equal(expected, actual);
+                Assert.DoesNotContain("\r", actual, StringComparison.Ordinal);
+        }
 
-                string draft2 = Path.Combine(draftDir, "02-create.edit");
-                File.WriteAllText(
-                        draft2,
+        /// <summary>
+        /// 整文件写入自动创建子目录。
+        /// </summary>
+        [Fact]
+        public void Apply_WriteCreatesNestedFile()
+        {
+                using var temp = new TempTestWorkspace();
+                string createdRel = "src/game/Sub/Created.txt";
+                string createdFull = Path.Combine(temp.Root, createdRel);
+                temp.WriteFile(
+                        ".local/agent-edits/02-create.edit",
                         """
                         @file src/game/Sub/Created.txt
                         @w
@@ -81,27 +108,22 @@ public sealed partial class SbCliEditAndDaemonTests
                         @end
                         """
                 );
-
-                (int exitCode, string stdout, string stderr) = InvokeCli(
-                        "apply",
-                        draftDir,
-                        "--worktree",
-                        "--no-diag",
-                        "--repo",
-                        temp.Root
-                );
-
-                Assert.Equal(0, exitCode);
-                Assert.Equal(string.Empty, stdout);
-                Assert.Equal(string.Empty, stderr);
-
-                string expected = string.Join('\n', ExpectedAppliedLines) + "\n";
-                string actual = File.ReadAllText(targetFull, Encoding.UTF8);
-                Assert.Equal(expected, actual);
-                Assert.DoesNotContain("\r", actual, StringComparison.Ordinal);
-
+                ApplyDraftDirectory(temp);
                 Assert.True(File.Exists(createdFull));
                 Assert.Contains("        public int Value;\n", File.ReadAllText(createdFull, Encoding.UTF8), StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// 成功后只清理已处理的草稿。
+        /// </summary>
+        [Fact]
+        public void Apply_CleansOnlyProcessedDrafts()
+        {
+                using var temp = new TempTestWorkspace();
+                temp.WriteFile(".local/agent-edits/.hidden-ignore", "not a draft");
+                string draft1 = temp.WriteFile(".local/agent-edits/01.edit", "@file src/game/A.txt\n@w\na\n@end\n");
+                string draft2 = temp.WriteFile(".local/agent-edits/02.edit", "@file src/game/B.txt\n@w\nb\n@end\n");
+                string draftDir = ApplyDraftDirectory(temp);
                 Assert.False(File.Exists(draft1));
                 Assert.False(File.Exists(draft2));
                 Assert.True(File.Exists(Path.Combine(draftDir, ".hidden-ignore")));
