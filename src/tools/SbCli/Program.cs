@@ -88,13 +88,13 @@ public static partial class Program
                 RoslynWorkspaceHost? hostOverride
         )
         {
-                if (string.Equals(parsed.Command, "daemon", StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(parsed.Command, CliNames.Daemon, StringComparison.OrdinalIgnoreCase))
                         return RunDaemonCommand(parsed, stdout, stderr);
 
-                if (string.Equals(parsed.Command, "apply", StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(parsed.Command, CliNames.Apply, StringComparison.OrdinalIgnoreCase))
                         return RunRecordedApply(rawArgs, parsed, stdout, stderr, hostOverride);
 
-                if (parsed.Command == "memory")
+                if (parsed.Command == CliNames.Memory)
                         return FailureMemory.Execute(ResolveApplyRepoRoot(parsed, hostOverride), parsed, stdout, stderr);
 
                 if (!IsQueryCommand(parsed.Command))
@@ -125,7 +125,7 @@ public static partial class Program
 
                 try
                 {
-                        if (string.Equals(parsed.Command, "batch", StringComparison.OrdinalIgnoreCase))
+                        if (string.Equals(parsed.Command, CliNames.Batch, StringComparison.OrdinalIgnoreCase))
                         {
                                 using var reader = new StringReader(stdinText);
                                 return ExecuteBatch(host, parsed, reader, stdout, stderr);
@@ -189,7 +189,7 @@ public static partial class Program
                         return 2;
                 }
 
-                if (string.Equals(parsed.Command, "batch", StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(parsed.Command, CliNames.Batch, StringComparison.OrdinalIgnoreCase))
                 {
                         stderr.WriteLine("Nested batch command is not supported.");
                         return 2;
@@ -206,19 +206,24 @@ public static partial class Program
                 TextWriter stderr
         )
         {
-                var engine = new SymbolQueryEngine(host);
-                return parsed.Command switch
-                {
-                        "query" => engine.QueryExamples(parsed, stdout, stderr),
-                        "def" => RunDef(engine, parsed, stdout, stderr),
-                        "refs" => RunRefs(engine, parsed, stdout, stderr),
-                        "instances" => RunInstances(engine, parsed, stdout, stderr),
-                        "members" => RunMembers(engine, parsed, stdout, stderr),
-                        "show" => RunShow(engine, parsed, stdout, stderr),
-                        "diag" => RunDiag(engine, parsed, stdout),
-                        _ => WriteCommandError(stderr, $"Unknown command '{parsed.Command}'."),
-                };
+                if (!QueryHandlers.TryGetValue(parsed.Command, out var handler))
+                        return WriteCommandError(stderr, $"Unknown command '{parsed.Command}'.");
+
+                return handler(new SymbolQueryEngine(host), parsed, stdout, stderr);
         }
+
+        public delegate int QueryHandler(SymbolQueryEngine engine, ParsedCommand parsed, TextWriter stdout, TextWriter stderr);
+
+        public static readonly IReadOnlyDictionary<string, QueryHandler> QueryHandlers = new Dictionary<string, QueryHandler>(StringComparer.Ordinal)
+        {
+                [CliNames.Query] = (engine, parsed, stdout, stderr) => engine.QueryExamples(parsed, stdout, stderr),
+                [CliNames.Def] = RunDef,
+                [CliNames.Refs] = RunRefs,
+                [CliNames.Instances] = RunInstances,
+                [CliNames.Members] = RunMembers,
+                [CliNames.Show] = RunShow,
+                [CliNames.Diag] = (engine, parsed, stdout, _) => RunDiag(engine, parsed, stdout),
+        };
 
         public static int RunDef(SymbolQueryEngine engine, ParsedCommand parsed, TextWriter stdout, TextWriter stderr)
         {

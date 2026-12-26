@@ -86,14 +86,14 @@ public static class FailureMemory
 
         public static int Execute(string root, ParsedCommand parsed, TextWriter stdout, TextWriter stderr)
         {
-                if (parsed.Positionals is ["query"] or ["query", _])
+                if (parsed.Positionals.Count is 1 or 2 && parsed.Positionals[0] == CliNames.Query)
                 {
                         using MemoryDatabase database = Open(root);
                         Query(database, parsed, stdout);
                         return 0;
                 }
 
-                if (parsed.Positionals is ["show", var eventKey]
+                if (parsed.Positionals is [var action, var eventKey] && action == CliNames.Show
                         && long.TryParse(eventKey, NumberStyles.None, CultureInfo.InvariantCulture, out long eventId))
                 {
                         using MemoryDatabase database = Open(root);
@@ -106,7 +106,7 @@ public static class FailureMemory
                         return 0;
                 }
 
-                if (parsed.Positionals is ["resolve", var key, var summary]
+                if (parsed.Positionals is [var operation, var key, var summary] && operation == CliNames.Resolve
                         && long.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out long id)
                         && !string.IsNullOrWhiteSpace(summary))
                 {

@@ -23,7 +23,7 @@ public static partial class Program
                 if (hostOverride is not null)
                         return RunQueryInProcess(hostOverride, parsed, stdin, stdout, stderr);
 
-                string? bufferedStdin = string.Equals(parsed.Command, "batch", StringComparison.OrdinalIgnoreCase)
+                string? bufferedStdin = string.Equals(parsed.Command, CliNames.Batch, StringComparison.OrdinalIgnoreCase)
                         ? stdin.ReadToEnd()
                         : null;
 
@@ -46,7 +46,7 @@ public static partial class Program
                 if (parsed.ExpectRev.HasValue && parsed.ExpectRev.Value != host.Revision)
                         stdout.WriteLine("[stale]");
 
-                if (string.Equals(parsed.Command, "batch", StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(parsed.Command, CliNames.Batch, StringComparison.OrdinalIgnoreCase))
                         return ExecuteBatch(host, parsed, stdin, stdout, stderr);
 
                 return ExecuteSingleCommand(host, parsed, stdout, stderr);
@@ -287,13 +287,16 @@ public static partial class Program
                 string repoRoot = ResolveRepoRoot(parsed.RepoRoot);
                 string socketPath = DaemonProtocol.ResolveSocketPath(repoRoot, parsed.SocketPath);
 
-                return subCommand switch
-                {
-                        "start" => RunDaemonStart(repoRoot, socketPath, parsed, stdout, stderr),
-                        "stop" => RunDaemonStop(socketPath, stdout),
-                        "status" => RunDaemonStatus(socketPath, stdout),
-                        _ => WriteCommandError(stderr, $"Unknown daemon subcommand '{subCommand}'. Expected: start|stop|status."),
-                };
+                if (subCommand == CliNames.Start)
+                        return RunDaemonStart(repoRoot, socketPath, parsed, stdout, stderr);
+
+                if (subCommand == CliNames.Stop)
+                        return RunDaemonStop(socketPath, stdout);
+
+                if (subCommand == CliNames.Status)
+                        return RunDaemonStatus(socketPath, stdout);
+
+                return WriteCommandError(stderr, $"Unknown daemon subcommand '{subCommand}'. Expected: start|stop|status.");
         }
 
         public static int RunDaemonStart(
@@ -382,15 +385,15 @@ public static partial class Program
         {
                 var args = new List<string>(csRelativePaths.Count + 6)
                 {
-                        "diag",
+                        CliNames.Diag,
                 };
                 args.AddRange(csRelativePaths);
-                args.Add("--scope");
+                args.Add(CliNames.Scope);
                 args.Add(FormatScopeName(scope));
-                args.Add("--limit");
+                args.Add(CliNames.Limit);
                 args.Add(limit.ToString(CultureInfo.InvariantCulture));
                 if (noLint)
-                        args.Add("--no-lint");
+                        args.Add(CliNames.NoLint);
 
                 return args.ToArray();
         }

@@ -139,109 +139,134 @@ public sealed class SbCliQueryTests
                 """;
 
         /// <summary>
-        /// 验证 def 子命令可返回符号定义、所有重载与精确行号。
+        /// 执行对象池查询并确认命令成功。
         /// </summary>
-        [Fact]
-        public void Def_FindsOverloadsAndRecordDefinitions()
+        public static string RunPoolQuery(params string[] args)
         {
-                RoslynWorkspaceHost host = CreatePoolFixtureHost();
-                (int exitCode, string stdout, string stderr) = InvokeCli(host, "def", "EntitySystem.Despawn");
-
-                Assert.Equal(0, exitCode);
-                Assert.Equal(string.Empty, stderr);
-                Assert.Contains("DEF method bool EntitySystem.Despawn(Entity? entity) @ src/game/EntitySystem.cs:", stdout);
-                Assert.Contains("DEF method bool EntitySystem.Despawn(EntityHandle handle) @ src/game/EntitySystem.cs:", stdout);
-
-                (int handleCode, string handleOut, _) = InvokeCli(host, "def", "EntityHandle");
-                Assert.Equal(0, handleCode);
-                Assert.Contains("DEF record struct Demo.Game.EntityHandle @ src/game/Entity.cs:4", handleOut);
+                (int code, string output, string error) = InvokeCli(CreatePoolFixtureHost(), args);
+                Assert.Equal(0, code);
+                Assert.Equal(string.Empty, error);
+                return output;
         }
 
         /// <summary>
-        /// 验证 refs 子命令可精确区分不同类的同名方法，并跨 game 与 tests 解析语义引用及按 kind 过滤。
+        /// 列出方法的全部重载。
         /// </summary>
         [Fact]
-        public void Refs_DisambiguatesSameNamedMethodsAndFiltersByKindAndScope()
+        public void Def_ReturnsOverloads()
         {
-                RoslynWorkspaceHost host = CreatePoolFixtureHost();
-
-                (int entityCode, string entityRefs, _) = InvokeCli(host, "refs", "EntitySystem.Update");
-                Assert.Equal(0, entityCode);
-                Assert.Contains("REF call [void EntitySystem.Update(float dt)] @ src/tests/SampleUsageTests.cs:", entityRefs);
-                Assert.DoesNotContain("UiView", entityRefs);
-
-                (int uiCode, string uiRefs, _) = InvokeCli(host, "refs", "UiView.Update");
-                Assert.Equal(0, uiCode);
-                Assert.Contains("REF call [void UiView.Update()] @ src/tests/SampleUsageTests.cs:", uiRefs);
-                Assert.DoesNotContain("EntitySystem.Update", uiRefs);
-
-                (int writeCode, string writeRefs, _) = InvokeCli(host, "refs", "Entity.Active", "--kind", "write");
-                Assert.Equal(0, writeCode);
-                Assert.Contains("REF write [bool Entity.Active] @ src/game/Entity.cs:", writeRefs);
-                Assert.Contains("REF write [bool Entity.Active] @ src/game/EntitySystem.cs:", writeRefs);
-                Assert.DoesNotContain("REF read", writeRefs);
-
-                (int readCode, string readRefs, _) = InvokeCli(host, "refs", "Entity.Active", "--kind", "read", "--scope", "tests");
-                Assert.Equal(0, readCode);
-                Assert.Contains("REF read [bool Entity.Active] @ src/tests/SampleUsageTests.cs:", readRefs);
-                Assert.DoesNotContain("src/game/", readRefs);
-
-                (int typeCode, string typeRefs, _) = InvokeCli(host, "refs", "EntityHandle", "--kind", "type");
-                Assert.Equal(0, typeCode);
-                Assert.Contains("REF type [Demo.Game.EntityHandle] @ src/game/EntitySystem.cs:", typeRefs);
-                Assert.Contains("REF type [Demo.Game.EntityHandle] @ src/tests/SampleUsageTests.cs:", typeRefs);
+                string output = RunPoolQuery("def", "EntitySystem.Despawn");
+                Assert.Contains("DEF method bool EntitySystem.Despawn(Entity? entity) @ src/game/EntitySystem.cs:", output);
+                Assert.Contains("DEF method bool EntitySystem.Despawn(EntityHandle handle) @ src/game/EntitySystem.cs:", output);
         }
 
         /// <summary>
-        /// 验证 instances 子命令在对象池模式下聚合 NEW、PROD、CALL 与 VAR 四类记录并携带解析后的类型。
+        /// 定位记录结构的声明行。
         /// </summary>
         [Fact]
-        public void Instances_AggregatesNewProdCallAndVarWithResolvedTypes()
+        public void Def_LocatesRecord()
         {
-                RoslynWorkspaceHost host = CreatePoolFixtureHost();
-                (int exitCode, string stdout, string stderr) = InvokeCli(host, "instances", "Entity", "--limit", "50");
-
-                Assert.Equal(0, exitCode);
-                Assert.Equal(string.Empty, stderr);
-                Assert.Contains("NEW [Entity] @ src/game/EntitySystem.cs:", stdout);
-                Assert.Contains("Entity targetTyped = new();", stdout);
-                Assert.Contains("NEW [BossEntity] @ src/tests/SampleUsageTests.cs:", stdout);
-                Assert.Contains("PROD [Entity] Entity EntitySystem.Spawn(string id) @ src/game/EntitySystem.cs:", stdout);
-                Assert.Contains("PROD [Entity?] bool EntitySystem.TrySpawn(string id, out Entity? entity) @ src/game/EntitySystem.cs:", stdout);
-                Assert.Contains("CALL [Entity] EntitySystem.Spawn @ src/tests/SampleUsageTests.cs:", stdout);
-                Assert.Contains("CALL [Entity?] EntitySystem.TrySpawn @ src/tests/SampleUsageTests.cs:", stdout);
-                Assert.Contains("VAR [Entity] @ src/game/EntitySystem.cs:", stdout);
-                Assert.Contains("VAR [Entity?] @ src/tests/SampleUsageTests.cs:", stdout);
-                Assert.Contains("VAR [BossEntity] @ src/tests/SampleUsageTests.cs:", stdout);
+                string output = RunPoolQuery("def", "EntityHandle");
+                Assert.Contains("DEF record struct Demo.Game.EntityHandle @ src/game/Entity.cs:4", output);
         }
 
         /// <summary>
-        /// 验证 members 子命令仅输出公开成员签名与行号，并支持按成员类别过滤。
+        /// 只列出写引用。
         /// </summary>
         [Fact]
-        public void Members_ListsPublicMembersAndSupportsKindFiltering()
+        public void Refs_FiltersWrites()
         {
-                RoslynWorkspaceHost host = CreatePoolFixtureHost();
-
-                (int allCode, string allMembers, _) = InvokeCli(host, "members", "Entity");
-                Assert.Equal(0, allCode);
-                Assert.Contains("MEM field int Entity.SlotIndex @ src/game/Entity.cs:", allMembers);
-                Assert.Contains("MEM prop int Entity.Health @ src/game/Entity.cs:", allMembers);
-                Assert.Contains("MEM method void Entity.Reset() @ src/game/Entity.cs:", allMembers);
-                Assert.DoesNotContain("_secret", allMembers);
-
-                (int propCode, string propMembers, _) = InvokeCli(host, "members", "Entity", "--kind", "prop");
-                Assert.Equal(0, propCode);
-                Assert.Contains("MEM prop int Entity.Health", propMembers);
-                Assert.DoesNotContain("MEM field", propMembers);
-                Assert.DoesNotContain("MEM method", propMembers);
+                string output = RunPoolQuery("refs", "Entity.Active", "--kind", "write");
+                Assert.Contains("REF write [bool Entity.Active] @ src/game/Entity.cs:", output);
+                Assert.Contains("REF write [bool Entity.Active] @ src/game/EntitySystem.cs:", output);
+                Assert.DoesNotContain("REF read", output);
         }
 
         /// <summary>
-        /// 验证 diag 子命令在无错误无警告时保持 stdout 完全静默，有诊断时输出紧凑行并支持文件过滤。
+        /// 只列出测试中的读取。
         /// </summary>
         [Fact]
-        public void Diag_IsSilentWhenCleanAndFormatsCompactErrorsWhenBroken()
+        public void Refs_RestrictsReadsToTests()
+        {
+                string output = RunPoolQuery("refs", "Entity.Active", "--kind", "read", "--scope", "tests");
+                Assert.Contains("REF read [bool Entity.Active] @ src/tests/SampleUsageTests.cs:", output);
+                Assert.DoesNotContain("src/game/", output);
+        }
+
+        /// <summary>
+        /// 跨项目查找类型引用。
+        /// </summary>
+        [Fact]
+        public void Refs_FindsTypeAcrossProjects()
+        {
+                string output = RunPoolQuery("refs", "EntityHandle", "--kind", "type");
+                Assert.Contains("REF type [Demo.Game.EntityHandle] @ src/game/EntitySystem.cs:", output);
+                Assert.Contains("REF type [Demo.Game.EntityHandle] @ src/tests/SampleUsageTests.cs:", output);
+        }
+
+        /// <summary>
+        /// 只列出公开成员。
+        /// </summary>
+        [Fact]
+        public void Members_ListsPublicSignatures()
+        {
+                string output = RunPoolQuery("members", "Entity");
+                Assert.Contains("MEM field int Entity.SlotIndex @ src/game/Entity.cs:", output);
+                Assert.Contains("MEM prop int Entity.Health @ src/game/Entity.cs:", output);
+                Assert.Contains("MEM method void Entity.Reset() @ src/game/Entity.cs:", output);
+                Assert.DoesNotContain("_secret", output);
+        }
+
+        /// <summary>
+        /// 按属性筛选成员。
+        /// </summary>
+        [Fact]
+        public void Members_FiltersProperties()
+        {
+                string output = RunPoolQuery("members", "Entity", "--kind", "prop");
+                Assert.Contains("MEM prop int Entity.Health", output);
+                Assert.DoesNotContain("MEM field", output);
+                Assert.DoesNotContain("MEM method", output);
+        }
+
+        /// <summary>
+        /// 区分不同类型的同名方法。
+        /// </summary>
+        [Theory]
+        [InlineData("EntitySystem.Update", "void EntitySystem.Update(float dt)", "UiView")]
+        [InlineData("UiView.Update", "void UiView.Update()", "EntitySystem.Update")]
+        public void Refs_DistinguishesDeclaringType(string symbol, string signature, string excluded)
+        {
+                string output = RunPoolQuery("refs", symbol);
+                Assert.Contains($"REF call [{signature}] @ src/tests/SampleUsageTests.cs:", output);
+                Assert.DoesNotContain(excluded, output);
+        }
+
+        /// <summary>
+        /// 按实例用法验证推断出的类型。
+        /// </summary>
+        [Theory]
+        [InlineData("NEW [Entity] @ src/game/EntitySystem.cs:")]
+        [InlineData("Entity targetTyped = new();")]
+        [InlineData("NEW [BossEntity] @ src/tests/SampleUsageTests.cs:")]
+        [InlineData("PROD [Entity] Entity EntitySystem.Spawn(string id) @ src/game/EntitySystem.cs:")]
+        [InlineData("PROD [Entity?] bool EntitySystem.TrySpawn(string id, out Entity? entity) @ src/game/EntitySystem.cs:")]
+        [InlineData("CALL [Entity] EntitySystem.Spawn @ src/tests/SampleUsageTests.cs:")]
+        [InlineData("CALL [Entity?] EntitySystem.TrySpawn @ src/tests/SampleUsageTests.cs:")]
+        [InlineData("VAR [Entity] @ src/game/EntitySystem.cs:")]
+        [InlineData("VAR [Entity?] @ src/tests/SampleUsageTests.cs:")]
+        [InlineData("VAR [BossEntity] @ src/tests/SampleUsageTests.cs:")]
+        public void Instances_ReportsResolvedUsage(string expected)
+        {
+                string output = RunPoolQuery("instances", "Entity", "--limit", "50");
+                Assert.Contains(expected, output);
+        }
+
+        /// <summary>
+        /// 无诊断时保持静默。
+        /// </summary>
+        [Fact]
+        public void Diag_IsSilentWhenClean()
         {
                 RoslynWorkspaceHost cleanHost = CreatePoolFixtureHost();
                 (int cleanCode, string cleanOut, string cleanErr) = InvokeCli(cleanHost, "diag");
@@ -249,7 +274,13 @@ public sealed class SbCliQueryTests
                 Assert.Equal(0, cleanCode);
                 Assert.Equal(string.Empty, cleanOut);
                 Assert.Equal(string.Empty, cleanErr);
+        }
 
+        /// <summary>
+        /// 构造同时含正常文件和错误文件的项目。
+        /// </summary>
+        public static RoslynWorkspaceHost CreateBrokenHost()
+        {
                 var brokenSources = new Dictionary<string, string>
                 {
                         ["src/game/Broken.cs"] = """
@@ -272,15 +303,57 @@ public sealed class SbCliQueryTests
                                 }
                                 """,
                 };
-                RoslynWorkspaceHost brokenHost = RoslynWorkspaceHost.CreateFromSources("/repo", brokenSources);
+                return RoslynWorkspaceHost.CreateFromSources("/repo", brokenSources);
+        }
 
-                (int brokenCode, string brokenOut, _) = InvokeCli(brokenHost, "diag");
+        /// <summary>
+        /// 报告错误的文件行号和编号。
+        /// </summary>
+        [Fact]
+        public void Diag_ReportsCompactError()
+        {
+                (int brokenCode, string brokenOut, _) = InvokeCli(CreateBrokenHost(), "diag");
                 Assert.Equal(1, brokenCode);
                 Assert.Contains("src/game/Broken.cs:7 [CS0103]", brokenOut);
+        }
 
-                (int filteredCode, string filteredOut, _) = InvokeCli(brokenHost, "diag", "src/game/Healthy.cs");
+        /// <summary>
+        /// 过滤未指定文件的诊断。
+        /// </summary>
+        [Fact]
+        public void Diag_FiltersFiles()
+        {
+                (int filteredCode, string filteredOut, _) = InvokeCli(CreateBrokenHost(), "diag", "src/game/Healthy.cs");
                 Assert.Equal(0, filteredCode);
                 Assert.Equal(string.Empty, filteredOut);
+        }
+
+        /// <summary>
+        /// 从中文别名找到测试调用及其源码。
+        /// </summary>
+        [Fact]
+        public void Query_ResolvesChineseAliasToSource()
+        {
+                string output = RunPoolQuery("query", "实体");
+                Assert.Contains("TEST SampleUsageTests.Run @ src/tests/SampleUsageTests.cs:", output);
+                Assert.Contains("EntitySystem.Spawn", output);
+                Assert.Contains("src/game/EntitySystem.cs:", output);
+        }
+
+        /// <summary>
+        /// 限制匹配方法的数量。
+        /// </summary>
+        [Fact]
+        public void Query_LimitsMatchingMethods()
+        {
+                var tests = new Dictionary<string, string>
+                {
+                        ["src/tests/Examples.cs"] = "class Examples { void EntityA() { } void EntityB() { } }",
+                };
+                RoslynWorkspaceHost host = RoslynWorkspaceHost.CreateFromSources("/repo", new Dictionary<string, string>(), tests);
+                (int code, string output, _) = InvokeCli(host, "query", "实体", "--limit", "1");
+                Assert.Equal(0, code);
+                Assert.Single(output.Split('\n'), line => line.StartsWith("TEST ", StringComparison.Ordinal));
         }
 
         /// <summary>
@@ -314,10 +387,7 @@ public sealed class SbCliQueryTests
                 string output = stdout.ToString();
                 Assert.Equal(0, exitCode);
                 Assert.Equal(string.Empty, stderr.ToString());
-                Assert.Contains("TEST SampleUsageTests.Run @ src/tests/SampleUsageTests.cs:", output);
-                Assert.Contains("EntitySystem.Spawn", output);
-                Assert.Contains("src/game/EntitySystem.cs:", output);
-                Assert.Single(output.Split('\n'), line => line.StartsWith("TEST ", StringComparison.Ordinal));
+                Assert.Contains("=== query 实体 --limit 1 ===", output);
                 Assert.Contains("=== def EntityHandle ===", output);
                 Assert.Contains("DEF record struct Demo.Game.EntityHandle @ src/game/Entity.cs:4", output);
                 Assert.Contains("=== refs EntitySystem.Despawn --limit 2 ===", output);
