@@ -67,6 +67,10 @@ public static partial class Program
                 {
                         return DispatchCommand(args, parsed, stdin, stdout, stderr, hostOverride);
                 }
+                catch (Microsoft.EntityFrameworkCore.DbUpdateException ex)
+                {
+                        return WriteCommandError(stderr, ex.GetBaseException().Message);
+                }
                 catch (Exception ex) when (ex is IOException or InvalidOperationException or Microsoft.Data.Sqlite.SqliteException or UnauthorizedAccessException)
                 {
                         stderr.WriteLine(ex.Message);

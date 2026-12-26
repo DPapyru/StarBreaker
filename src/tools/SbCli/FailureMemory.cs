@@ -121,15 +121,16 @@ public static class FailureMemory
                 IQueryable<MemoryEvent> query = database.Events;
                 if (parsed.Positionals.Count == 2)
                 {
-                        string keyword = parsed.Positionals[1];
-                        query = query.Where(row => (row.Detail + " " + row.Args).ToLower().Contains(keyword.ToLower()));
+                        string keyword = parsed.Positionals[1].Replace("!", "!!", StringComparison.Ordinal)
+                                .Replace("%", "!%", StringComparison.Ordinal).Replace("_", "!_", StringComparison.Ordinal);
+                        query = query.Where(row => EF.Functions.Like(row.Detail + " " + row.Args, "%" + keyword + "%", "!"));
                 }
 
                 if (parsed.MemoryFile is string file)
                         query = query.Where(row => (row.Detail + " " + row.Args).Contains(file));
 
                 if (parsed.MemoryHead is string head)
-                        query = query.Where(row => row.Head.StartsWith(head));
+                        query = query.Where(row => row.Head.IndexOf(head) == 0);
 
                 var results = query.OrderByDescending(row => row.Id).Take(parsed.Limit)
                         .Select(row => new { row.Id, row.Created, row.Head, row.Args, row.Detail, row.Failure });
