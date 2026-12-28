@@ -23,7 +23,7 @@ public static partial class Program
                 if (hostOverride is not null)
                         return RunQueryInProcess(hostOverride, parsed, stdin, stdout, stderr);
 
-                string? bufferedStdin = string.Equals(parsed.Command, "batch", StringComparison.OrdinalIgnoreCase)
+                string? bufferedStdin = string.Equals(parsed.Command, CliNames.Batch, StringComparison.OrdinalIgnoreCase)
                         ? stdin.ReadToEnd()
                         : null;
 
@@ -46,7 +46,7 @@ public static partial class Program
                 if (parsed.ExpectRev.HasValue && parsed.ExpectRev.Value != host.Revision)
                         stdout.WriteLine("[stale]");
 
-                if (string.Equals(parsed.Command, "batch", StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(parsed.Command, CliNames.Batch, StringComparison.OrdinalIgnoreCase))
                         return ExecuteBatch(host, parsed, stdin, stdout, stderr);
 
                 return ExecuteSingleCommand(host, parsed, stdout, stderr);
@@ -90,6 +90,32 @@ public static partial class Program
                 return true;
         }
 
+        public static int RunRecordedApply(
+                string[] args, ParsedCommand parsed, TextWriter stdout, TextWriter stderr, RoslynWorkspaceHost? host
+        )
+        {
+                string root = ResolveApplyRepoRoot(parsed, host);
+                using var output = new StringWriter(CultureInfo.InvariantCulture);
+                using var errors = new StringWriter(CultureInfo.InvariantCulture);
+                int code;
+                try
+                {
+                        code = RunApplyCommand(parsed, output, errors, host);
+                }
+                catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException)
+                {
+                        errors.WriteLine(ex.Message);
+                        code = 1;
+                }
+
+                stdout.Write(output.ToString());
+                stderr.Write(errors.ToString());
+                if (code != 0)
+                        FailureMemory.Record(root, args, errors.ToString() + output.ToString(), stderr);
+
+                return code == 1 && !parsed.StrictExit && errors.GetStringBuilder().Length == 0 && output.GetStringBuilder().Length > 0 ? 0 : code;
+        }
+
         public static int RunApplyCommand(
                 ParsedCommand parsed,
                 TextWriter stdout,
@@ -106,11 +132,13 @@ public static partial class Program
                 }
 
                 string repoRoot = ResolveApplyRepoRoot(parsed, hostOverride);
+                string? branch = parsed.Worktree ? null : BatchGit.Branch(repoRoot);
+                string baseline = branch is null ? string.Empty : BatchGit.Run(repoRoot, "rev-parse", "HEAD");
                 var options = new DraftApplyOptions
                 {
                         RepoRoot = repoRoot,
                         UseWorktree = parsed.Worktree,
-                        KeepDrafts = parsed.KeepDrafts,
+                        KeepDrafts = parsed.KeepDrafts || branch is not null,
                 };
                 DraftApplyResult applyResult = DraftEditApplier.Apply(parsed.Positionals, options);
                 if (!applyResult.Success)
@@ -122,6 +150,22 @@ public static partial class Program
 
                         return 2;
                 }
+
+                if (branch is not null)
+                {
+                        try
+                        {
+                                BatchGit.Commit(repoRoot, branch, baseline, applyResult);
+                        }
+                        catch (IOException ex)
+                        {
+                                stderr.WriteLine($"ERR files written, commit failed; inspect git status before retrying: {ex.Message}");
+                                return 1;
+                        }
+                }
+
+                if (branch is not null && !parsed.KeepDrafts)
+                        DraftEditApplier.DeleteDrafts(applyResult);
 
                 if (parsed.NoDiag)
                         return 0;
@@ -203,7 +247,7 @@ public static partial class Program
                 if (response.Stderr.Length > 0)
                         stderr.Write(response.Stderr);
 
-                exitCode = response.ExitCode != 0 && parsed.StrictExit ? 1 : 0;
+                exitCode = response.ExitCode;
                 return true;
         }
 
@@ -226,7 +270,7 @@ public static partial class Program
                         stdout.Write(formatted);
 
                 bool hasErrors = diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error);
-                return hasErrors && parsed.StrictExit ? 1 : 0;
+                return hasErrors ? 1 : 0;
         }
 
         public static int RunDaemonCommand(ParsedCommand parsed, TextWriter stdout, TextWriter stderr)
@@ -243,13 +287,16 @@ public static partial class Program
                 string repoRoot = ResolveRepoRoot(parsed.RepoRoot);
                 string socketPath = DaemonProtocol.ResolveSocketPath(repoRoot, parsed.SocketPath);
 
-                return subCommand switch
-                {
-                        "start" => RunDaemonStart(repoRoot, socketPath, parsed, stdout, stderr),
-                        "stop" => RunDaemonStop(socketPath, stdout),
-                        "status" => RunDaemonStatus(socketPath, stdout),
-                        _ => WriteCommandError(stderr, $"Unknown daemon subcommand '{subCommand}'. Expected: start|stop|status."),
-                };
+                if (subCommand == CliNames.Start)
+                        return RunDaemonStart(repoRoot, socketPath, parsed, stdout, stderr);
+
+                if (subCommand == CliNames.Stop)
+                        return RunDaemonStop(socketPath, stdout);
+
+                if (subCommand == CliNames.Status)
+                        return RunDaemonStatus(socketPath, stdout);
+
+                return WriteCommandError(stderr, $"Unknown daemon subcommand '{subCommand}'. Expected: start|stop|status.");
         }
 
         public static int RunDaemonStart(
@@ -338,15 +385,15 @@ public static partial class Program
         {
                 var args = new List<string>(csRelativePaths.Count + 6)
                 {
-                        "diag",
+                        CliNames.Diag,
                 };
                 args.AddRange(csRelativePaths);
-                args.Add("--scope");
+                args.Add(CliNames.Scope);
                 args.Add(FormatScopeName(scope));
-                args.Add("--limit");
+                args.Add(CliNames.Limit);
                 args.Add(limit.ToString(CultureInfo.InvariantCulture));
                 if (noLint)
-                        args.Add("--no-lint");
+                        args.Add(CliNames.NoLint);
 
                 return args.ToArray();
         }

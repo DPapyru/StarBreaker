@@ -93,6 +93,7 @@ public static class GitBaselineChecker
                 startInfo.ArgumentList.Add(repoRoot);
                 startInfo.ArgumentList.Add("-c");
                 startInfo.ArgumentList.Add("core.quotepath=false");
+                startInfo.ArgumentList.Add("--literal-pathspecs");
                 startInfo.ArgumentList.Add("status");
                 startInfo.ArgumentList.Add("--porcelain=v1");
                 startInfo.ArgumentList.Add("-uall");

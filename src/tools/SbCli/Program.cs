@@ -19,6 +19,8 @@ public sealed class ParsedCommand
         public string? KindValue { get; set; }
         public string? RepoRoot { get; set; }
         public string? SocketPath { get; set; }
+        public string? MemoryFile { get; set; }
+        public string? MemoryHead { get; set; }
         public bool Worktree { get; set; }
         public bool KeepDrafts { get; set; }
         public bool StrictExit { get; set; }
@@ -65,7 +67,12 @@ public static partial class Program
                 {
                         return DispatchCommand(args, parsed, stdin, stdout, stderr, hostOverride);
                 }
-                catch (Exception ex) when (ex is IOException or InvalidOperationException or DirectoryNotFoundException)
+                catch (Microsoft.EntityFrameworkCore.DbUpdateException ex)
+                {
+                        stderr.WriteLine(ex.GetBaseException().Message);
+                        return 1;
+                }
+                catch (Exception ex) when (ex is IOException or InvalidOperationException or Microsoft.Data.Sqlite.SqliteException or UnauthorizedAccessException)
                 {
                         stderr.WriteLine(ex.Message);
                         return 1;
@@ -81,11 +88,14 @@ public static partial class Program
                 RoslynWorkspaceHost? hostOverride
         )
         {
-                if (string.Equals(parsed.Command, "daemon", StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(parsed.Command, CliNames.Daemon, StringComparison.OrdinalIgnoreCase))
                         return RunDaemonCommand(parsed, stdout, stderr);
 
-                if (string.Equals(parsed.Command, "apply", StringComparison.OrdinalIgnoreCase))
-                        return RunApplyCommand(parsed, stdout, stderr, hostOverride);
+                if (string.Equals(parsed.Command, CliNames.Apply, StringComparison.OrdinalIgnoreCase))
+                        return RunRecordedApply(rawArgs, parsed, stdout, stderr, hostOverride);
+
+                if (parsed.Command == CliNames.Memory)
+                        return FailureMemory.Execute(ResolveApplyRepoRoot(parsed, hostOverride), parsed, stdout, stderr);
 
                 if (!IsQueryCommand(parsed.Command))
                         return WriteCommandError(stderr, $"Unknown command '{parsed.Command}'.");
@@ -115,7 +125,7 @@ public static partial class Program
 
                 try
                 {
-                        if (string.Equals(parsed.Command, "batch", StringComparison.OrdinalIgnoreCase))
+                        if (string.Equals(parsed.Command, CliNames.Batch, StringComparison.OrdinalIgnoreCase))
                         {
                                 using var reader = new StringReader(stdinText);
                                 return ExecuteBatch(host, parsed, reader, stdout, stderr);
@@ -123,7 +133,7 @@ public static partial class Program
 
                         return ExecuteSingleCommand(host, parsed, stdout, stderr);
                 }
-                catch (Exception ex) when (ex is IOException or InvalidOperationException or DirectoryNotFoundException)
+                catch (Exception ex) when (ex is IOException or InvalidOperationException or Microsoft.Data.Sqlite.SqliteException or UnauthorizedAccessException)
                 {
                         stderr.WriteLine(ex.Message);
                         return 1;
@@ -179,7 +189,7 @@ public static partial class Program
                         return 2;
                 }
 
-                if (string.Equals(parsed.Command, "batch", StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(parsed.Command, CliNames.Batch, StringComparison.OrdinalIgnoreCase))
                 {
                         stderr.WriteLine("Nested batch command is not supported.");
                         return 2;
@@ -196,18 +206,24 @@ public static partial class Program
                 TextWriter stderr
         )
         {
-                var engine = new SymbolQueryEngine(host);
-                return parsed.Command switch
-                {
-                        "def" => RunDef(engine, parsed, stdout, stderr),
-                        "refs" => RunRefs(engine, parsed, stdout, stderr),
-                        "instances" => RunInstances(engine, parsed, stdout, stderr),
-                        "members" => RunMembers(engine, parsed, stdout, stderr),
-                        "show" => RunShow(engine, parsed, stdout, stderr),
-                        "diag" => RunDiag(engine, parsed, stdout),
-                        _ => WriteCommandError(stderr, $"Unknown command '{parsed.Command}'."),
-                };
+                if (!QueryHandlers.TryGetValue(parsed.Command, out var handler))
+                        return WriteCommandError(stderr, $"Unknown command '{parsed.Command}'.");
+
+                return handler(new SymbolQueryEngine(host), parsed, stdout, stderr);
         }
+
+        public delegate int QueryHandler(SymbolQueryEngine engine, ParsedCommand parsed, TextWriter stdout, TextWriter stderr);
+
+        public static readonly IReadOnlyDictionary<string, QueryHandler> QueryHandlers = new Dictionary<string, QueryHandler>(StringComparer.Ordinal)
+        {
+                [CliNames.Query] = (engine, parsed, stdout, stderr) => engine.QueryExamples(parsed, stdout, stderr),
+                [CliNames.Def] = RunDef,
+                [CliNames.Refs] = RunRefs,
+                [CliNames.Instances] = RunInstances,
+                [CliNames.Members] = RunMembers,
+                [CliNames.Show] = RunShow,
+                [CliNames.Diag] = (engine, parsed, stdout, _) => RunDiag(engine, parsed, stdout),
+        };
 
         public static int RunDef(SymbolQueryEngine engine, ParsedCommand parsed, TextWriter stdout, TextWriter stderr)
         {
@@ -291,6 +307,10 @@ public static partial class Program
                 stdout.WriteLine("  show <Symbol> [fileFilter] [--scope game|tests|all] [--limit N] [--no-daemon]");
                 stdout.WriteLine("  diag [file...] [--scope game|tests|all] [--limit 30] [--no-lint] [--no-daemon]");
                 stdout.WriteLine("  batch [--scope game|tests|all] [--no-daemon]");
+                stdout.WriteLine("  query <keyword> [--limit N]  Find test usages and source locations");
+                stdout.WriteLine("  memory query [keyword] [--file path] [--head hash] [--limit N]");
+                stdout.WriteLine("  memory show <repair-id>  Print recorded Git diff");
+                stdout.WriteLine("  memory resolve <id> <summary>");
                 stdout.WriteLine("  apply <draft-file-or-dir...> [--worktree] [--keep-drafts] [--strict-exit] [--no-diag] [--no-lint] [--no-daemon]");
                 stdout.WriteLine("  daemon <start|stop|status> [--idle-seconds N | --idle-minutes N] [--foreground] [--socket path]");
         }

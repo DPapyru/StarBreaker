@@ -52,37 +52,29 @@ public static partial class Program
 
         public static bool TryConsumeFlagOption(string token, ParsedCommand parsed)
         {
-                switch (token)
-                {
-                        case "--worktree":
-                                parsed.Worktree = true;
-                                return true;
-                        case "--keep-drafts":
-                                parsed.KeepDrafts = true;
-                                return true;
-                        case "--strict-exit":
-                                parsed.StrictExit = true;
-                                return true;
-                        case "--no-diag":
-                                parsed.NoDiag = true;
-                                return true;
-                        case "--no-lint":
-                                parsed.NoLint = true;
-                                return true;
-                        case "--no-daemon":
-                                parsed.NoDaemon = true;
-                                return true;
-                        case "--foreground":
-                                parsed.Foreground = true;
-                                return true;
-                        default:
-                                return false;
-                }
+                if (token == CliNames.Worktree)
+                        parsed.Worktree = true;
+                else if (token == CliNames.KeepDrafts)
+                        parsed.KeepDrafts = true;
+                else if (token == CliNames.StrictExit)
+                        parsed.StrictExit = true;
+                else if (token == CliNames.NoDiag)
+                        parsed.NoDiag = true;
+                else if (token == CliNames.NoLint)
+                        parsed.NoLint = true;
+                else if (token == CliNames.NoDaemon)
+                        parsed.NoDaemon = true;
+                else if (token == CliNames.Foreground)
+                        parsed.Foreground = true;
+                else
+                        return false;
+
+                return true;
         }
 
         public static void ApplyOptionValue(string option, string value, ParsedCommand parsed)
         {
-                if (option == "--scope")
+                if (option == CliNames.Scope)
                 {
                         if (!TryParseScope(value, out QueryScope scope))
                         {
@@ -95,7 +87,7 @@ public static partial class Program
                         return;
                 }
 
-                if (option == "--limit")
+                if (option == CliNames.Limit)
                 {
                         if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int limit) || limit <= 0)
                         {
@@ -113,19 +105,31 @@ public static partial class Program
 
         public static void ApplySecondaryOptionValue(string option, string value, ParsedCommand parsed)
         {
-                if (option == "--kind")
+                if (option == CliNames.Kind)
                 {
                         parsed.KindValue = value;
                         return;
                 }
 
-                if (option == "--repo")
+                if (parsed.Command == CliNames.Memory && option == CliNames.File)
+                {
+                        parsed.MemoryFile = value;
+                        return;
+                }
+
+                if (parsed.Command == CliNames.Memory && option == CliNames.Head)
+                {
+                        parsed.MemoryHead = value;
+                        return;
+                }
+
+                if (option == CliNames.Repo)
                 {
                         parsed.RepoRoot = value;
                         return;
                 }
 
-                if (option == "--socket")
+                if (option == CliNames.Socket)
                 {
                         parsed.SocketPath = value;
                         return;
@@ -136,19 +140,19 @@ public static partial class Program
 
         public static void ApplyDaemonOptionValue(string option, string value, ParsedCommand parsed)
         {
-                if (option == "--idle-seconds")
+                if (option == CliNames.IdleSeconds)
                 {
                         ApplyIdleSecondsOption(value, multiplier: 1, option, parsed);
                         return;
                 }
 
-                if (option == "--idle-minutes")
+                if (option == CliNames.IdleMinutes)
                 {
                         ApplyIdleSecondsOption(value, multiplier: 60, option, parsed);
                         return;
                 }
 
-                if (option == "--expect-rev")
+                if (option == CliNames.ExpectRev)
                 {
                         ApplyExpectRevOption(value, parsed);
                         return;
@@ -291,9 +295,9 @@ public static partial class Program
                 current.Append(ch);
         }
 
-        public static bool IsHelpArg(string arg) => arg is "-h" or "--help" or "help";
+        public static bool IsHelpArg(string arg) => arg == CliNames.ShortHelp || arg == CliNames.HelpOption || arg == CliNames.Help;
 
-        public static bool IsQueryCommand(string command) => command is "def" or "refs" or "instances" or "members" or "show" or "diag" or "batch";
+        public static bool IsQueryCommand(string command) => command == CliNames.Batch || QueryHandlers.ContainsKey(command);
 
         public static int WriteCommandError(TextWriter stderr, string message)
         {

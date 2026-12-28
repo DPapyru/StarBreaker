@@ -11,6 +11,7 @@ Cross-agent, open-source workflow for navigating, editing, and verifying StarBre
 
 1. **Semantic .NET queries first (`./src/tools/SbCli/sb`)**:
    - Use `def`, `refs`, `instances`, `members`, `show`, `diag`, and `batch` to obtain typed symbol locations and member/type source (`sb show <Symbol>`) without dumping full files or running extra `sed -n` line lookups.
+   - For unfamiliar usage, try `sb query <keyword> --limit 3` (e.g. `实体`) for test examples and source locations.
    - Prefer `sb batch` (commands on stdin) to run multiple semantic queries in one shell invocation.
 2. **Literal / regex text search**: Use `rg -n` for string literals, config keys, or non-C# files.
 3. **Direct file reads**: Use `cat` for small files or `sed -n 'a,bp'` for targeted line ranges returned by `sb` / `rg`.
@@ -57,12 +58,11 @@ Minimize LLM round-trips by combining independent or pipelined shell commands in
    - **0 diagnostics (exit `0`)**: **0 bytes on stdout/stderr** and applied drafts are auto-deleted.
    - **Compile or `SbLint` diagnostics (default exit `0`)**: Edited files remain on disk and compact `path:line [ID] msg` lines print (Warnings labeled `warning:` do not trigger `--strict-exit` exit `1`; pass `--no-lint` to skip `SbLint`).
 
-## 5. High-Frequency Micro-Commits & PR Squash Summary
+## 5. Apply results
 
-- On feature branches (`<type>/<issue-number>-<slug>`), commit immediately after each applied batch (e.g., `git commit -m "wip: ..."`) to refresh the `git HEAD` line baseline.
-- Rollback uses Git (`git checkout -- <file>`, `git reset`), never a custom `undo` tool.
-- If `sb apply` reports compile errors, commit or pass `--worktree` and draft the next fix batch against the updated baseline.
-- Summarize the complete change set, verification results, and trade-offs in the PR body for Squash Merge.
+- On `<type>/<issue>-<slug>`, `sb apply` commits changed targets before diagnostics. Use the new HEAD for fixes. On commit failure, inspect `git status` before retrying.
+- `--worktree` skips clean-target checks and automatic commits. Review and commit these changes manually on your Issue branch.
+- For recurring failures try `sb memory query <keyword>`. Link a verified repair with `sb memory resolve <id> "<summary>"`. Keep decisions in the Issue or PR.
 
 ## 6. AGY Guard Hook & Full Reference
 
